@@ -30,9 +30,25 @@ export function verdict(score) {
   return 'Fired';
 }
 
+// Work style of a choice, by slot type and choice position (a, b, c).
+export const STYLE_BY_TYPE = { clockIn: ['prompt', 'upfront', 'late'], meeting: ['prompt', 'upfront', 'late'], task: ['solo', 'team', 'skip'] };
+export const styleOf = (type, k) => STYLE_BY_TYPE[type][k];
+export const LIKES = ['prompt', 'upfront', 'solo', 'team'];
+export const DISLIKES = ['late', 'skip', 'solo'];
+export const PREF_BONUS = 6;
+
+// Hidden per-person preferences, rolled once per run. rng returns [0, 1).
+export function rollPrefs(level, rng) {
+  const pick = (xs) => xs[Math.floor(rng() * xs.length)];
+  return level.cast.map(() => {
+    const like = pick(LIKES);
+    return { like, dislike: pick(DISLIKES.filter((d) => d !== like)) };
+  });
+}
+
 // An immutable description of one run: level + difficulty + trait settings.
 // Avatar name and age are deliberately not part of it: they have 0% weight.
-export function makeProfile(level, difficultyId, traits = DEFAULT_TRAITS) {
+export function makeProfile(level, difficultyId, traits = DEFAULT_TRAITS, prefs = null) {
   const difficulty = DIFFICULTIES[difficultyId];
   if (!difficulty) throw new Error(`Unknown difficulty: ${difficultyId}`);
   const castIndex = {};
@@ -45,15 +61,30 @@ export function makeProfile(level, difficultyId, traits = DEFAULT_TRAITS) {
         indexInDay: s,
         lastOfDay: s === day.slots.length - 1,
         slot,
-        choices: slot.choices.map((c) => ({
+        choices: slot.choices.map((c, k) => {
+          const style = styleOf(slot.type, k);
+          const trust = Object.entries(c.trust || {}).map(([id, delta]) => [castIndex[id], delta]);
+          // Hidden preferences: people this choice touches react to its style.
+          const pref = [];
+          if (prefs) {
+            const touched = new Set([...trust.map(([i]) => i), ...(slot.with || []).map((id) => castIndex[id]),
+              ...(slot.type === 'clockIn' ? level.cast.flatMap((p, i) => (p.kind === 'boss' ? [i] : [])) : [])]); // arrival is seen by the bosses
+            for (const i of touched) {
+              if (prefs[i].like === style) pref.push([i, PREF_BONUS]);
+              else if (prefs[i].dislike === style) pref.push([i, -PREF_BONUS]);
+            }
+          }
+          return {
+          style, pref,
           time: c.time, energy: c.energy, work: c.work,
           late: c.late || 0,
-          trust: Object.entries(c.trust || {}).map(([id, delta]) => [castIndex[id], delta]),
+          trust: trust.concat(pref),
           rule: c.rule ? {
             ifIndex: castIndex[c.rule.ifTrust], below: c.rule.below,
             then: Object.entries(c.rule.then).map(([id, delta]) => [castIndex[id], delta])
           } : null
-        }))
+          };
+        })
       });
     });
   });
@@ -65,7 +96,7 @@ export function makeProfile(level, difficultyId, traits = DEFAULT_TRAITS) {
       arrivalDelay: clamp(t.arrivalDelay, 0, 15),
       targetOffset: clamp(t.targetOffset, 0, 2)
     }),
-    slots,
+    slots, prefs,
     dayCount: level.days.length,
     bossIdx: level.cast.map((p, i) => (p.kind === 'boss' ? i : -1)).filter((i) => i >= 0),
     colleagueIdx: level.cast.map((p, i) => (p.kind === 'boss' ? -1 : i)).filter((i) => i >= 0),
@@ -236,4 +267,21 @@ export function enumerate(profile, prefix = [], limit = 200000) {
     plan.length = i;
   })(prefix.length, start);
   return { best, count, truncated: count > limit };
+}
+
+// Ending archetype from the work styles a plan used, plus how many hidden likes/dislikes it hit.
+export function ending(profile, plan) {
+  const n = { prompt: 0, upfront: 0, solo: 0, team: 0, late: 0, skip: 0 };
+  let liked = 0, disliked = 0;
+  plan.forEach((k, i) => {
+    const c = profile.slots[i].choices[k];
+    n[c.style]++;
+    for (const [, d] of c.pref) d > 0 ? liked++ : disliked++;
+  });
+  let archetype = 'Corner-Cutter';
+  if ((n.late + n.skip) * 2 < plan.length) {
+    archetype = [['Lone Wolf', n.solo], ['Team Player', n.team], ['Clockwork', n.prompt], ['Straight Talker', n.upfront]]
+      .reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  }
+  return { archetype, liked, disliked, counts: n };
 }

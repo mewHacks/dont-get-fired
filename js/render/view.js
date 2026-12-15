@@ -59,6 +59,23 @@ export function createView(canvas) {
   const screenCamera = new THREE.Camera();
   const point = new THREE.Vector3();
   let w = 1, h = 1, width, height;
+  // Space covered by UI (px). The office is centred in what is left, so the canvas can stay full screen.
+  const inset = { r: 0, b: 0 };
+  let insetAnim = 0;
+  function setInset(r, b, animate = true) {
+    cancelAnimationFrame(insetAnim);
+    const from = { ...inset }, start = performance.now(), ms = 700;
+    const step = (now) => {
+      const t = animate ? Math.min(1, (now - start) / ms) : 1;
+      const e = 1 - Math.pow(1 - t, 3);
+      inset.r = from.r + (r - from.r) * e;
+      inset.b = from.b + (b - from.b) * e;
+      fit();
+      draw();
+      if (t < 1) insetAnim = requestAnimationFrame(step);
+    };
+    insetAnim = requestAnimationFrame(step);
+  }
   function resize(layout) {
     if (layout) {
       w = layout.width / 2;
@@ -70,13 +87,18 @@ export function createView(canvas) {
     const scale = Math.min(1, 540 / width, 400 / height);
     target.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
     pixel.set(1 / target.width, 1 / target.height);
+    fit();
+  }
+  function fit() {
+    const aw = Math.max(1, width - inset.r), ah = Math.max(1, height - inset.b);
     // At equal XYZ viewing angles, the slab projects to these two spans.
     const half = .54 * Math.max((w + h) / Math.sqrt(6) + 2.3,
-      ((w + h) / Math.sqrt(2) + .6) * height / width);
-    camera.top = half;
-    camera.bottom = -half;
-    camera.right = half * width / height;
-    camera.left = -camera.right;
+      ((w + h) / Math.sqrt(2) + .6) * ah / aw);
+    const unit = 2 * half / ah; // world units per pixel
+    camera.left = -aw / 2 * unit;
+    camera.right = camera.left + width * unit;
+    camera.top = ah / 2 * unit;
+    camera.bottom = camera.top - height * unit;
     const center = new THREE.Vector3(w / 2, .35, h / 2);
     camera.position.copy(center).addScalar(30);
     camera.lookAt(center);
@@ -88,6 +110,12 @@ export function createView(canvas) {
     Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius });
     sun.shadow.camera.updateProjectionMatrix();
   }
+  function draw() {
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(screen, screenCamera);
+  }
   resize();
   return {
     scene, resize,
@@ -95,15 +123,12 @@ export function createView(canvas) {
       point.copy(position);
       point.y += 1.04;
       point.project(camera);
-      label.style.transform = 'translate(' + Math.round((1 + point.x) * width / 2) + 'px,' +
-        Math.round((1 - point.y) * height / 2) + 'px)';
+      const x = Math.round((1 + point.x) * width / 2), y = Math.round((1 - point.y) * height / 2);
+      label.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+      return [x, y];
     },
-    draw() {
-      renderer.setRenderTarget(target);
-      renderer.render(scene, camera);
-      renderer.setRenderTarget(null);
-      renderer.render(screen, screenCamera);
-    },
+    draw,
+    setInset,
     dispose() {
       release(quad);
       target.dispose();

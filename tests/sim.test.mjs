@@ -151,3 +151,17 @@ test('benchmark: ten seeds, 600 paths per method (measured, printed)', () => {
     `random median ${out.random.median.toFixed(2)} (${out.random.ms.toFixed(1)} ms/run), 600 paths each`);
   assert.ok(out.aco.median > 0 && out.random.median > 0);
 });
+
+test('hidden preferences shift trust, and only when a preference is hit', async () => {
+  const { rollPrefs, ending } = await import('../js/sim.js');
+  const { makeRng } = await import('../js/rng.js');
+  const { LEVELS } = await import('../js/levels/index.js');
+  const lv = LEVELS[1];
+  const prefs = rollPrefs(lv, makeRng(7));
+  assert.deepEqual(prefs, rollPrefs(lv, makeRng(7)));
+  const plan = makeProfile(lv, 'intern').slots.map((_, i) => (i % 3 === 0 ? 0 : 2));
+  const base = evaluate(makeProfile(lv, 'intern'), plan).fitness;
+  const withPrefs = makeProfile(lv, 'intern', undefined, prefs);
+  assert.notEqual(evaluate(withPrefs, plan).fitness, base);
+  assert.ok(ending(withPrefs, plan).liked > 0);
+});

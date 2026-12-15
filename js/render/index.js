@@ -63,6 +63,17 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
     actor.expires = performance.now() + ms;
   }
 
+  // Floating number or word that rises from an actor's head (trust changes, reactions).
+  function popText(id, text, tone = 'good', ms = 1400) {
+    const actor = actors.get(id);
+    if (!actor) return unknown(id);
+    const el = document.createElement('span');
+    el.className = `dgf-float dgf-${tone}`;
+    el.textContent = text;
+    actor.label.append(el);
+    setTimeout(() => el.remove(), ms);
+  }
+
   function setHighlight(id) {
     dirty = true;
     if (marker) release(marker);
@@ -185,7 +196,7 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
       actor.bubble.remove();
       actor.bubble = null;
     }
-    view.project(group.position, label);
+    actor.screen = view.project(group.position, label);
   }
 
   function tick() {
@@ -201,6 +212,26 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
     frame = requestAnimationFrame(tick);
   }
   frame = requestAnimationFrame(tick);
+
+  // Hover: the actor whose body is nearest the pointer (within ~40px) is reported to the game.
+  let hoverCb = null, hovered = null;
+  function onPointer(e) {
+    if (!hoverCb || !layout) return;
+    const rect = canvas.getBoundingClientRect();
+    const px = e.clientX - rect.left, py = e.clientY - rect.top;
+    let best = null, bestD = 40;
+    for (const a of actors.values()) {
+      if (!a.screen) continue;
+      const d = Math.hypot(a.screen[0] - px, a.screen[1] + 34 - py);
+      if (d < bestD) { best = a; bestD = d; }
+    }
+    const id = best ? best.id : null;
+    if (id !== hovered) { hovered = id; canvas.style.cursor = id ? 'pointer' : ''; }
+    hoverCb(id, e.clientX, e.clientY);
+  }
+  canvas.addEventListener('pointermove', onPointer);
+  canvas.addEventListener('pointerleave', () => { hovered = null; hoverCb?.(null); });
+  const onHover = (cb) => { hoverCb = cb; };
 
   function dispose() {
     if (disposed) return;
@@ -219,5 +250,7 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
     dirty = true;
   }
 
-  return { loadLevel, moveActor, gather, sendHome, setHighlight, showBubble, setIdle, resize, dispose };
+  function setInset(r, b) { if (!disposed) view.setInset(r, b, !reducedMotion); }
+
+  return { onHover, setInset, loadLevel, moveActor, gather, sendHome, setHighlight, showBubble, popText, setIdle, resize, dispose };
 }
