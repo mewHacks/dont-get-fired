@@ -457,15 +457,31 @@ function historyList(steps, changedFrom) {
       st.trustDelta.map((d, idx) => (d ? ` / ${castName(idx)} ${signed(d)}` : '')).join('')))));
 }
 
+const ENDING_ICON = { 'Lone Wolf': 'user', 'Team Player': 'users', 'Clockwork': 'clock', 'Straight Talker': 'bell', 'Corner-Cutter': 'x' };
+
 function endingCard(result) {
   const e = ending(game.profile, game.plan);
   const v = result.trials[0].verdict;
   const tail = v === 'Retained' ? 'They keep you on.' : v === 'Warning' ? 'You get a formal warning.' : 'They let you go.';
-  return h('div', { class: 'ending' },
-    h('h3', {}, `Ending: ${e.archetype}`),
-    h('p', {}, `${BLURB[e.archetype]} ${tail}`),
-    h('p', { class: 'muted' }, `You matched ${e.liked} likes and tripped ${e.disliked} dislikes. What they were really like:`),
-    h('ul', {}, game.level.cast.map((p, i) => h('li', {}, `${p.name}: likes ${PHRASE.like[game.prefs[i].like]}, dislikes ${PHRASE.dislike[game.prefs[i].dislike]}.`))));
+  // How often you hit each person's like or dislike.
+  const hits = game.level.cast.map(() => ({ like: 0, dislike: 0 }));
+  game.plan.forEach((k, i) => { for (const [idx, d] of game.profile.slots[i].choices[k].pref) hits[idx][d > 0 ? 'like' : 'dislike']++; });
+  const stat = (ico, n, label, tone) => h('div', { class: `e-stat ${tone}` }, icon(ico), h('strong', {}, String(n)), h('span', {}, label));
+  return h('div', { class: `ending ${v}` },
+    h('div', { class: 'e-head' },
+      h('span', { class: 'e-badge' }, icon(ENDING_ICON[e.archetype])),
+      h('div', {},
+        h('p', { class: 'eyebrow' }, 'Your ending'),
+        h('h3', { class: 'e-title' }, e.archetype),
+        h('p', { class: 'e-blurb' }, BLURB[e.archetype], ' ', h('strong', {}, tail)))),
+    h('div', { class: 'e-stats' }, stat('heart', e.liked, 'likes matched', 'good'), stat('alert', e.disliked, 'dislikes tripped', 'bad')),
+    h('p', { class: 'e-sub' }, 'What they were really like'),
+    h('div', { class: 'e-people' }, game.level.cast.map((p, i) => h('div', { class: 'e-person' },
+      h('span', { class: `avatar ${p.kind === 'boss' ? 'boss' : ''}`, 'aria-hidden': 'true' }, p.name.replace(/^Dr /, '').charAt(0)),
+      h('div', { class: 'e-person-body' },
+        h('strong', {}, p.name), h('span', { class: 'muted' }, ` ${p.title}`),
+        h('div', { class: 'e-row' }, chip(`Likes ${PHRASE.like[game.prefs[i].like]}`, 'good', 'heart'), hits[i].like > 0 && h('span', { class: 'e-hit good' }, `you hit it ${hits[i].like}x`)),
+        h('div', { class: 'e-row' }, chip(`Dislikes ${PHRASE.dislike[game.prefs[i].dislike]}`, 'bad', 'alert'), hits[i].dislike > 0 && h('span', { class: 'e-hit bad' }, `you hit it ${hits[i].dislike}x`)))))));
 }
 
 function showRecap(dayIndex) {

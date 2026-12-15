@@ -28,7 +28,7 @@ export function createView(canvas) {
   scene.add(sun, sun.target, new THREE.HemisphereLight(0xffffff, 0xb98b5e, 1.85));
 
   const target = new THREE.WebGLRenderTarget(1, 1, {
-    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
     depthTexture: new THREE.DepthTexture(1, 1)
   });
   const screen = new THREE.Scene();
@@ -83,9 +83,11 @@ export function createView(canvas) {
     }
     width = Math.max(1, canvas.clientWidth);
     height = Math.max(1, canvas.clientHeight);
+    // Render at the screen's real resolution (was a 540x400 target stretched up, which looked blurry).
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
-    const scale = Math.min(1, 540 / width, 400 / height);
-    target.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+    target.setSize(Math.max(1, Math.round(width * dpr)), Math.max(1, Math.round(height * dpr)));
     pixel.set(1 / target.width, 1 / target.height);
     fit();
   }
