@@ -1,48 +1,70 @@
 # DontGetFired
 
-A career survival simulation that runs entirely in the browser. You are a new employee in a fictional office. Over a three-day week you decide how to spend limited time and energy, the office reacts, and a simulated performance review says Retained, Warning or Fired. Then an Ant Colony Optimization search looks for a better week from the same starting point, next to a random-search baseline, so you can see which decisions it would change.
+![DontGetFired: a career survival game](assets/cover.png)
+
+A career survival game that runs entirely in the browser. You are a new employee in a fictional office. Over a three-day week you decide how to spend limited time and energy, learn what each colleague secretly likes and dislikes, and a performance review says Retained, Warning or Fired. You also get an ending that describes how you worked. Afterwards an Ant Colony Optimization search plans the same week, next to a random-search baseline, so you can see which decisions it would change.
 
 It supports UN Sustainable Development Goal 8 (Decent Work and Economic Growth): a safe place to practise punctuality, collaboration and workload planning. Everything in it is fictional.
 
 ## Play
 
-Open `index.html` through any static web server. For example:
+Serve the folder with any static web server, then open it in a browser:
 
 ```sh
 python3 -m http.server 8000
 # then open http://localhost:8000/
 ```
 
-There is no build step, no install, no login and no network request: only HTML, CSS and JavaScript modules with relative paths, so the folder works as a GitHub Pages project site as it is.
+Opening `index.html` directly (a `file://` address) does not work, because browsers block JavaScript modules there. After pulling changes, hard-refresh (Cmd/Ctrl+Shift+R) to bypass the cache.
 
-## How it works
+There is no build step, no install, no login and no network request: only HTML, CSS and JavaScript modules with relative paths, so the folder also works as a GitHub Pages project site.
 
-- **Three career stages**: Intern (easiest), Fresh Graduate, Experienced (hardest). They weigh collaboration, attendance and delivery differently.
-- **Ten levels**: each is an office with its own people and timetable. Later levels add colleagues, bosses and meetings. Finish a level without being Fired in the Routine trial to open the next one; progress is kept in the browser's local storage. "Unlock all levels" is there for demos.
-- **Main menu**: the office sits full screen behind a translucent card. Start, then pick a career stage, then pick an office; each is its own step.
-- **In play**: the office slides aside and a decision box comes in (from the right on wide screens, from the bottom on phones). Over the office are HUD plates for the character, the day and time/energy pips, and a dock of square buttons (Menu, People, Compare, SDG 8). In a decision, A/B/C or 1/2/3 pick an option and Enter confirms.
-- **Everyone walks on their own**: the camera is fixed, the characters move by themselves, and you only make the decisions.
-- **Compare plans**: replays your decisions under three trials (Routine, Commute disruption, Deadline pressure) and runs ACO and random search with 600 plans each, live, with a chart of best score against plans evaluated.
+## What you do
+
+1. **Start**: pick a career stage (Intern, Fresh Graduate, Experienced), an office (ten levels, unlocked by beating the one before), and name your character once. Progress, name and age are saved in the browser.
+2. **Play a week**: three days of decisions. Click an option or press A, B or C. Hover an option to preview its cost. Characters react, and you get a verdict, an ending and a day-by-day log.
+3. **Compare plans**: see how ACO and random search would have planned the same week under three trials (Routine, Commute disruption, Deadline pressure).
+
+The **?** button runs a short spotlight tour, shown automatically the first time you reach a decision.
+
+## Hidden personalities and endings
+
+- Every choice has a **style**: On time, Heads-up (tell people early) or Late for arrivals and meetings; Solo, Team up or Skip for tasks. The style shows as a tag on each option.
+- Each person gets one hidden **like** and one hidden **dislike**, rolled fresh every run. A choice they like adds 6 trust, one they dislike removes 6, on top of the normal trust changes.
+- You start with only a first impression. A person's preference is revealed when you see them react, then it appears in the People panel, in the decision card, and in a hover card when you point at a character in the office.
+- The final review shows an **ending** (Lone Wolf, Team Player, Clockwork, Straight Talker or Corner-Cutter), how many likes you matched and dislikes you tripped, and everyone's real preferences.
+- Note: the Compare panel's search runs on the real hidden preferences, so its suggested plan can reveal them.
+
+## Look and sound
+
+- LinkedIn palette and system font, with chunky 3D-style buttons and neutral borders. No emoji; icons are Lucide-style SVGs. See `DESIGN.md` for the original rules (its pixel-art notes are partly superseded).
+- The office is a low-poly 3D scene rendered at the screen's real resolution. The canvas is always full screen and the camera centres the office in the space the decision card leaves free, animating when a run starts.
+- Sound effects are synthesised with Web Audio (no audio files): clicks, good and bad outcomes, likes and dislikes, end of day and the final result. A Sound button in the dock mutes them and remembers the setting.
+- Accessibility: respects reduced-motion, keyboard shortcuts for choices, labels on icons and meters, and a text description of everything in the 3D view.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `index.html`, `styles.css` | Page shell and UI styles |
-| `js/sim.js` | Rules and scoring (pure, no DOM) |
+| `js/sim.js` | Rules and scoring, hidden preferences, endings (pure, no DOM) |
 | `js/aco.js`, `js/rng.js` | Ant colony search, random baseline, seeded random numbers |
-| `js/game.js`, `js/ui.js` | Game flow and UI helpers |
+| `js/game.js` | Game flow, screens, feedback, hover card |
+| `js/ui.js` | DOM helpers, icons, modals, chart |
+| `js/tour.js` | How to play tour |
+| `js/sfx.js` | Sound effects and mute |
 | `js/levels/` | The ten levels as data |
 | `js/render/` | The 3D office (Three.js) |
-| `vendor/` | Three.js r170 and two pixel fonts, with their licences |
-| `tests/` | `node --test tests/` |
+| `assets/` | SDG 8 icon |
+| `vendor/` | Three.js r170 and fonts, with their licences |
+| `tests/` | Rules, level data and layout tests |
 | `docs/` | `simulation.md` (rules and search), `levels.md` (level data), `rendering.md` (3D view) |
 | `DESIGN.md` | Visual design rules |
 
 ## Tests
 
 ```sh
-node --test tests/
+node --test tests/*.test.mjs
 ```
 
-Needs Node 20 or newer and nothing else.
+Needs Node 20 or newer and nothing else. The tests cover the rules, scoring, search and level data. They do not cover the UI, sound or 3D view, which have only been checked by hand.
