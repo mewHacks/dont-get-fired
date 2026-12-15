@@ -29,6 +29,13 @@
 Department trims (rugs + wall bands): Engineering `#0A66C2` · Design `#E07A5F` · Sales `#2FB36D` · HR `#9B5DE5` · Finance `#F5B800` · Exec `#191919`.
 Face shading on any block: **top = base, front = −15% L, left = −32% L.** Flat, no gradients.
 
+## 2b. Icons (no emoji, ever)
+- **Never use emoji or Unicode pictograph glyphs** in UI, copy, labels or code. Use SVG icons only.
+- **Set:** [Lucide](https://lucide.dev) (outline, 24px grid, 2px stroke, round caps/joins), `stroke="currentColor"`, no fill, so icons inherit text color. Sizes 16 / 20 / 24.
+- **In-world pixel icons** (coins, badges, item pickups): 16×16 or 32×32 pixel-art sprites, same palette, 1px dark outline.
+- **Mapping:** home `house` · network `users` · post `square-plus` · alerts `bell` · jobs `briefcase` · reputation/coins `coins` · progress check `check` · goal `star` · energy `zap` · focus `target` · time `clock` · skill `graduation-cap`.
+- Icons are decorative unless alone on a button: add `aria-label` for icon-only buttons, `aria-hidden="true"` otherwise.
+
 ## 3. Typography
 - **UI:** `-apple-system, "Segoe UI", Inter, sans-serif` — 14/16/20, weights 400/600/700 (LinkedIn-like).
 - **Numbers + speech bubbles + level labels:** `Press Start 2P` 8–12px (Game Dev Story stat numbers, "Schau!"/"Morgen!" bubbles).
@@ -42,13 +49,13 @@ Face shading on any block: **top = base, front = −15% L, left = −32% L.** Fl
 - **Speech bubble** above NPCs: white, 3px `#0B2545`-tint border, tail at bottom, pixel font 8px. Short barks ("Coffee?", "Synergy!", "Ping me").
 
 ## 5. UI components (LinkedIn-style)
-- **Profile card (top-left):** circular avatar, name, headline ("Associate · Engineering"), **Profile level** bar: segmented blue progress with ✓ checkpoint nodes and ☆ goal node (copy from reference).
+- **Profile card (top-left):** circular avatar, name, headline ("Associate · Engineering"), **Profile level** bar: segmented blue progress with `check` checkpoint nodes and a `star` goal node (copy from reference).
 - **Bottom stat strip (Game Dev Story):** white bar, icon + pixel number per stat — Hype/Rep, Coins, Skill, Network, Energy.
 - **Bottom nav:** Home · My Network · Post(+) · Alerts(red dot) · Jobs — 5 items, active = blue with 2px underline.
 - **Primary button:** pill, `--li-blue`, white 600 text, radius 999. Secondary: white, 1px blue border, blue text.
 - **Dialogue / event card:** bottom sheet, radius 16 16 0 0, portrait avatar, choice buttons as stacked pills.
 - **Toast ("Connection request"):** card with avatar, name, Accept / Ignore pills.
-- **Reaction chips:** 👍 Like · 💬 Comment · ↗ Share · ✉ Send used as in-game actions on NPC posts.
+- **Reaction chips:** icon + label (`thumbs-up` Like · `message-square` Comment · `share-2` Share · `send` Send) used as in-game actions on NPC posts.
 
 ## 6. Motion
 - World: pixel `steps()` only (bob, walk, bubble pop in 2 steps).
@@ -95,4 +102,4 @@ No pixel-font paragraphs, no gradients in the world, no rounded corners on world
 
 **Layer split at runtime:** `<canvas>` (3D world) under an HTML/CSS UI layer (Sections 5–6). UI never renders in WebGL.
 
-**Milestones:** ① blank iso slab + orbit snap → ② one room with props → ③ NPCs + dialogue → ④ 6 floors + elevator → ⑤ pixel/outline post-process polish.
+**Milestones:** 1) blank iso slab + orbit snap → 2) one room with props → 3) NPCs + dialogue → 4) 6 floors + elevator → 5) pixel/outline post-process polish.
