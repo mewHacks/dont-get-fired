@@ -57,6 +57,14 @@ Face shading on any block: **top = base, front = −15% L, left = −32% L.** Fl
 - **Toast ("Connection request"):** card with avatar, name, Accept / Ignore pills.
 - **Reaction chips:** icon + label (`thumbs-up` Like · `message-square` Comment · `share-2` Share · `send` Send) used as in-game actions on NPC posts.
 
+## 5b. UI as built (game HUD, replaces the LinkedIn chrome above)
+The shipped game does not use the profile card, bottom stat strip or bottom nav from section 5. The interface is a game HUD in the same palette:
+- **Frames:** square corners, 3px `#0B2545` border, hard 5px drop shadow, no blur shadows. Buttons are chunky and sink 5px when pressed; primary is `--xp` yellow with navy text.
+- **Type:** `Press Start 2P` for titles, labels, buttons and numbers; `VT323` 22px for situation and outcome lines; UI sans for longer text.
+- **Main menu:** office full screen and centred, with a white 50% translucent card on top. Three separate steps: title (Start), career stage, office select (5 x 2 tiles).
+- **Play:** the office slides aside (0.75s) and a navy decision box enters from the right (from the bottom on phones). HUD plates sit over the office: character, day with decision pips, time and energy pips. A dock of square icon buttons replaces the nav bar: Menu, People, Compare, SDG 8.
+- **Pop-ups:** navy title bar, red square close button.
+
 ## 6. Motion
 - World: pixel `steps()` only (bob, walk, bubble pop in 2 steps).
 - UI: 150–200ms ease-out (LinkedIn feel). Progress bar fills segment by segment.

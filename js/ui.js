@@ -1,0 +1,169 @@
+// Small DOM helpers for the HTML UI layer: elements, icons, modals and the search chart.
+// Everything user-provided is inserted as text, never as HTML.
+
+// Lucide outline icons (24px grid, 2px stroke). See DESIGN.md section 2b.
+const ICONS = {
+  house: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  chart: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  briefcase: '<rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  rotate: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>'
+};
+
+export function icon(name, extra = '') {
+  const span = document.createElement('span');
+  span.className = `ico ${extra}`.trim();
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[name] || ''}</svg>`;
+  return span;
+}
+
+// Fill static placeholders written as <span class="ico" data-icon="name"></span>.
+export function hydrateIcons(root = document) {
+  root.querySelectorAll('[data-icon]').forEach((el) => {
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[el.dataset.icon] || ''}</svg>`;
+  });
+}
+
+// h('button', { class: 'pill', onclick: fn }, 'Text', childNode, ...)
+export function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === false || v == null) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (v === true) el.setAttribute(k, '');
+    else el.setAttribute(k, v);
+  }
+  for (const c of children.flat(Infinity)) {
+    if (c === false || c == null) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+export const fmt = (n) => (Math.round(n * 10) / 10).toFixed(1);
+export const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+
+export function bar(value, tone = '') {
+  return h('div', { class: `bar ${tone}`, role: 'img', 'aria-label': `${fmt(value)} out of 100` },
+    h('i', { style: `width:${Math.max(0, Math.min(100, value))}%` }));
+}
+
+const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
+const stack = [];
+
+// Accessible modal dialog: focus moves in, Tab is trapped, Escape closes, focus returns on close.
+export function openModal({ title, narrow = false, dismissible = true, onClose, build }) {
+  const opener = document.activeElement;
+  const root = document.getElementById('modal-root');
+  const id = `modal-title-${Date.now()}`;
+  const body = h('div', {});
+  const api = { close, body };
+  const head = h('div', { class: 'modal-head' }, h('h2', { id }, title),
+    dismissible && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => close() }, icon('x')));
+  const modal = h('div', { class: `modal${narrow ? ' narrow' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id }, head, body);
+  const scrim = h('div', { class: 'scrim' }, modal);
+  let closed = false;
+
+  function close(reason) {
+    if (closed) return;
+    closed = true;
+    scrim.remove();
+    stack.splice(stack.indexOf(api), 1);
+    document.removeEventListener('keydown', onKey, true);
+    if (onClose) onClose(reason);
+    if (opener && document.contains(opener)) opener.focus();
+  }
+  function onKey(e) {
+    if (stack[stack.length - 1] !== api) return;
+    if (e.key === 'Escape' && dismissible) { e.preventDefault(); close('escape'); return; }
+    if (e.key !== 'Tab') return;
+    const items = [...modal.querySelectorAll(FOCUSABLE)];
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (!modal.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  }
+  if (dismissible) scrim.addEventListener('mousedown', (e) => { if (e.target === scrim) close('scrim'); });
+  document.addEventListener('keydown', onKey, true);
+  stack.push(api);
+  root.append(scrim);
+  build(body, api);
+  const auto = modal.querySelector('[autofocus]') || modal.querySelector(FOCUSABLE);
+  if (auto) auto.focus();
+  return api;
+}
+
+export const modalOpen = () => stack.length > 0;
+
+// Best-so-far score against path evaluations for both methods, drawn from real search snapshots.
+export function drawChart(canvas, { aco, random, player, budget }) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth;
+  const ht = canvas.clientHeight;
+  if (!w || !ht) return;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(ht * dpr);
+  const g = canvas.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, ht);
+  const pad = { l: 44, r: 12, t: 12, b: 42 };
+  const all = [...(aco || []), ...(random || [])];
+  if (player != null) all.push(player);
+  let lo = all.length ? Math.min(...all) : 0;
+  let hi = all.length ? Math.max(...all) : 100;
+  if (hi - lo < 4) { lo -= 2; hi += 2; }
+  lo = Math.max(0, Math.floor(lo - 1));
+  hi = Math.min(100, Math.ceil(hi + 1));
+  const X = (i) => pad.l + ((w - pad.l - pad.r) * i) / budget;
+  const Y = (v) => ht - pad.b - ((ht - pad.t - pad.b) * (v - lo)) / (hi - lo);
+
+  g.font = '12px -apple-system, "Segoe UI", sans-serif';
+  g.fillStyle = '#666666';
+  g.strokeStyle = '#E0DFDC';
+  g.lineWidth = 1;
+  g.setLineDash([]);
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + ((hi - lo) * k) / 4;
+    g.beginPath(); g.moveTo(pad.l, Y(v)); g.lineTo(w - pad.r, Y(v)); g.stroke();
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    g.fillText(v.toFixed(0), pad.l - 6, Y(v));
+  }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let k = 0; k <= 4; k++) g.fillText(String(Math.round((budget * k) / 4)), X((budget * k) / 4), ht - pad.b + 6);
+  g.fillText('plans evaluated', (w + pad.l) / 2, ht - 16);
+
+  function line(data, color, dash, width) {
+    if (!data || !data.length) return;
+    g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash);
+    g.beginPath();
+    data.forEach((v, i) => {
+      const x = X(i + 1);
+      if (i === 0) g.moveTo(x, Y(v));
+      else { g.lineTo(x, Y(data[i - 1])); g.lineTo(x, Y(v)); } // step line: best-so-far only jumps
+    });
+    g.stroke();
+  }
+  if (player != null) {
+    g.strokeStyle = '#8A5A00'; g.lineWidth = 2; g.setLineDash([2, 4]);
+    g.beginPath(); g.moveTo(pad.l, Y(player)); g.lineTo(w - pad.r, Y(player)); g.stroke();
+  }
+  line(random, '#666666', [6, 4], 2);
+  line(aco, '#0A66C2', [], 3);
+  g.setLineDash([]);
+}
