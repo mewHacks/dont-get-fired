@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DontGetFired office demo</title>
+<link rel="stylesheet" href="./js/render/render.css">
+<style>
+  body { margin: 0; background: #f3f2ef; color: #191919; font: 14px system-ui; }
+  main { margin: auto; max-width: 960px; }
+  section { position: relative; height: min(65vh, 600px); background: #0a66c2; overflow: hidden; }
+  section.small { width: min(390px, 100%); height: 300px; margin: auto; }
+  canvas { width: 100%; height: 100%; display: block; }
+  #overlay { position: absolute; inset: 0; }
+  header, nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; }
+  output { margin-left: auto; }
+  button { padding: 6px 10px; }
+</style>
+<main>
+  <header><strong>DontGetFired / Level 5</strong><output></output></header>
+  <section><canvas></canvas><div id="overlay"></div></section>
+  <nav></nav>
+</main>
+<script type="module">
+  import { createRenderer } from './js/render/index.js';
+  import level from './js/levels/level05.js';
+  const canvas = document.querySelector('canvas');
+  const overlay = document.querySelector('#overlay');
+  const output = document.querySelector('output');
+  const ids = ['player', ...level.cast.map(p => p.id)];
+  let renderer, command = 0;
+  let reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function load() {
+    renderer ??= createRenderer({ canvas, overlay, reducedMotion });
+    renderer.loadLevel(level, { name: 'You' });
+    renderer.setIdle(true);
+  }
+  function button(title, action) {
+    const button = document.createElement('button');
+    button.textContent = title;
+    button.onclick = async () => {
+      const ticket = ++command;
+      if (!renderer) load();
+      output.textContent = title;
+      await action();
+      if (ticket === command) output.textContent = title + ' complete';
+    };
+    document.querySelector('nav').append(button);
+  }
+  button('Reload', load);
+  button('Walk to desk', () => renderer.moveActor('player', 'openOffice'));
+  button('Gather everyone', () => renderer.gather(ids, 'meetingRoom'));
+  button('Send cast home', () => renderer.sendHome());
+  button('Highlight meeting', () => renderer.setHighlight('meetingRoom'));
+  button('Clear highlight', () => renderer.setHighlight(null));
+  button('Speak', () => renderer.showBubble('player', 'Ready for the meeting?'));
+  button('Idle on', () => renderer.setIdle(true));
+  button('Idle off', () => renderer.setIdle(false));
+  button('Resize / phone', () => {
+    canvas.parentElement.classList.toggle('small');
+    renderer.resize();
+  });
+  function dispose() {
+    renderer.dispose();
+    renderer = null;
+  }
+  button('Toggle reduced motion', () => {
+    reducedMotion = !reducedMotion;
+    dispose();
+    load();
+  });
+  button('Dispose', dispose);
+  window.addEventListener('resize', () => renderer?.resize());
+  try { load(); } catch (error) { output.textContent = error.message; }
+</script>
+</html>
