@@ -3,11 +3,11 @@ import { h, icon } from './ui.js';
 
 const STEPS = [
   { title: 'Welcome to DontGetFired', text: 'Survive a three-day working week. Each day you make a few decisions. Keep people\'s trust high, turn up on time and get work done, and you keep your job. Start by choosing a career stage and an office.' },
-  { sel: '.choices', title: '1. Make a decision', text: 'Pick one of the options, or press A, B or C. Each one costs time and energy, and has a style tag such as On time, Heads-up, Solo or Team up.' },
-  { sel: '.plate.meters', title: '2. Watch your time and energy', text: 'You get a fresh supply every morning. Hover over an option to see what it would spend on these meters before you pick it.' },
-  { sel: '.crew', title: '3. Read the room', text: 'These are the people involved. The bar is their trust in you. Each person secretly likes and dislikes certain styles. Watch how they react to learn what they want.' },
-  { sel: '[data-nav="people"]', title: '4. Check on people', text: 'The People panel lists what you have learned about everyone. You can also hover over a character in the office to see their trust.' },
-  { sel: '[data-nav="compare"]', title: '5. Compare plans', text: 'After day 1, see how an ant-colony search would have planned your week, and try what-if settings.' },
+  { sel: '.choices', title: 'Make a decision', text: 'Pick one of the options, or press A, B or C. Each one costs time and energy, and has a style tag such as On time, Heads-up, Solo or Team up.' },
+  { sel: '.plate.meters', title: 'Watch your time and energy', text: 'You get a fresh supply every morning. Hover over an option to see what it would spend on these meters before you pick it.' },
+  { sel: '.crew', title: 'Read the room', text: 'These are the people involved. The bar is their trust in you. Each person secretly likes and dislikes certain styles. Watch how they react to learn what they want.' },
+  { sel: '[data-nav="people"]', title: 'Check on people', text: 'The People panel lists what you have learned about everyone. You can also hover over a character in the office to see their trust.' },
+  { sel: '[data-nav="compare"]', title: 'Compare plans', text: 'After day 1, see how an ant-colony search would have planned your week, and try what-if settings.' },
   { title: 'Your ending', text: 'At the end of the week you get a verdict (Retained, Warning or Fired) and an ending based on how you played, plus everyone\'s real likes and dislikes. Replay to try a different style. Good luck!' }
 ];
 
