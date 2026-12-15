@@ -5,6 +5,8 @@
 import { LEVELS } from './levels/index.js';
 import { DIFFICULTIES, TRIALS, DEFAULT_TRAITS, makeProfile, evaluate, trace, feasible, enumerate, rollPrefs, ending } from './sim.js';
 import { makeRng } from './rng.js';
+import { play, toggleMute, isMuted } from './sfx.js';
+import { startTour } from './tour.js';
 import { runSearch, ACO_DEFAULTS } from './aco.js';
 import { h, icon, hydrateIcons, openModal, modalOpen, drawChart, fmt, signed, bar } from './ui.js';
 
@@ -39,11 +41,19 @@ const isUnlocked = (i) => i === 0 || progress.unlockAll || !!progress.cleared[LE
 
 // ---------- game state ----------
 
+// The player's name and age are asked once, then remembered in this browser.
+function savedPlayer() {
+  try {
+    const p = JSON.parse(localStorage.getItem('dgf-player'));
+    if (p && typeof p.name === 'string') return { name: p.name, age: AGES.includes(p.age) ? p.age : AGES[0], named: true };
+  } catch { /* corrupt or blocked storage: ask again */ }
+  return { name: 'Alex', age: AGES[0], named: false };
+}
 const game = {
   screen: 'levels',
   difficulty: 'intern',
   level: null, profile: null,
-  name: 'Alex', age: AGES[0],
+  ...savedPlayer(),
   prefs: null, known: [], // hidden likes/dislikes per person, and what the player has seen so far
   plan: [], live: null, // live = trace of the plan so far under the Routine trial
   runId: 0, // bumped on every new run so late callbacks from an old run are ignored
@@ -230,6 +240,7 @@ function showMenu(step = 'title') {
       info,
       h('div', { class: 'menu-foot' },
         pill('Back', () => showMenu('stage'), { secondary: true }),
+        game.named && pill(`Playing as ${game.name}: change`, () => askName(LEVELS[menuLevel]), { secondary: true }),
         h('label', { class: 'check' },
           h('input', { type: 'checkbox', checked: progress.unlockAll, onchange: (e) => { progress.unlockAll = e.target.checked; saveProgress(); showMenu('levels'); } }),
           'Unlock all (demo)'),
@@ -245,8 +256,9 @@ function askName(level) {
   openModal({
     title: 'Name your character', narrow: true,
     build(body, modal) {
-      const input = h('input', { type: 'text', id: 'char-name', maxlength: '32', autocomplete: 'off', autofocus: true, placeholder: 'Alex' });
+      const input = h('input', { type: 'text', id: 'char-name', maxlength: '32', autocomplete: 'off', autofocus: true, placeholder: 'Alex', value: game.named ? game.name : '' });
       const age = h('select', { id: 'char-age' }, AGES.map((a) => h('option', { value: a }, a)));
+      age.value = game.age;
       const go = (name) => { modal.close('start'); startRun(level, name, age.value); };
       body.append(h('form', { onsubmit: (e) => { e.preventDefault(); go(input.value); } },
         h('div', { class: 'field' }, h('label', { for: 'char-name' }, 'Character name'), input),
@@ -268,7 +280,8 @@ function startRun(level, rawName, age) {
   if (rawName !== undefined) {
     game.name = String(rawName).trim().slice(0, 32) || 'Alex';
     game.age = age || AGES[0];
-    game.named = true; // ponytail: asked once per page load; later levels reuse the name
+    game.named = true;
+    try { localStorage.setItem('dgf-player', JSON.stringify({ name: game.name, age: game.age })); } catch { /* storage blocked: still fine for this session */ }
   }
   game.prefs = rollPrefs(level, makeRng((Math.random() * 2 ** 32) >>> 0)); // new personalities every run
   game.known = level.cast.map(() => ({}));
@@ -360,6 +373,8 @@ function showDecision(i) {
     peopleStrip(slot.with || []),
     h('div', { class: 'choices', role: 'group', 'aria-label': 'Your options' }, buttons)));
   buttons.find((b) => !b.disabled)?.focus({ preventScroll: true });
+  // First time ever: offer the tour once the decision card has slid into place.
+  if (!localStorage.getItem('dgf-tour')) { localStorage.setItem('dgf-tour', '1'); setTimeout(startTour, 900); }
 }
 
 function commit(i, k) {
@@ -392,6 +407,7 @@ function commit(i, k) {
     reactions.push(h('p', { class: `react ${d > 0 ? 'good' : 'bad'}` }, icon(d > 0 ? 'heart' : 'alert', 's16'),
       `${castName(idx)} ${d > 0 ? 'liked' : 'disliked'} that.`, first ? ` Now you know: ${d > 0 ? 'likes' : 'dislikes'} ${PHRASE[kind][ch.style]}.` : ''));
     draw(() => renderer.showBubble(game.level.cast[idx].id, d > 0 ? 'Nice!' : 'Hmm...', 2200));
+    setTimeout(() => play(d > 0 ? 'like' : 'dislike'), 350);
   }
   let net = 0;
   step.trustDelta.forEach((d, idx) => {
@@ -416,6 +432,7 @@ function commit(i, k) {
   const delta = Number(fmt(step.scoreDelta));
   const next = () => { if (run !== game.runId) return; if (step.dayClosed) showRecap(step.day); else enterSlot(i + 1); };
   const upbeat = step.scoreDelta >= 0 && net >= 0;
+  play(upbeat ? 'good' : 'bad');
   setPanel(h('div', { class: `card outcome ${upbeat ? 'good' : 'bad'}` },
     h('p', { class: 'banner' }, icon(upbeat ? 'check' : 'alert'), upbeat ? ['Nice call!', 'Well played!', 'Smooth!'][i % 3] : ['Ouch.', 'That stung.', 'Rough one.'][i % 3]),
     h('p', { class: 'eyebrow' }, `Day ${step.day + 1} / ${slot.title}`),
@@ -485,6 +502,7 @@ function endingCard(result) {
 }
 
 function showRecap(dayIndex) {
+  play('day');
   game.screen = 'recap';
   const run = game.runId;
   const day = game.live.state.days[dayIndex];
@@ -520,6 +538,7 @@ function showResults() {
   if (survived && !progress.cleared[game.level.id]) { progress.cleared[game.level.id] = true; saveProgress(); }
   const nextLevel = LEVELS[index + 1];
   say(`Final review: ${routine.verdict}.`);
+  play(routine.verdict === 'Fired' ? 'lose' : 'win');
   renderHud(); updateNav();
 
   setPanel(
@@ -783,7 +802,7 @@ hydrateIcons();
 document.getElementById('dock').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-nav]');
   if (!btn || btn.disabled) return;
-  ({ levels: leaveToLevels, people: openPeople, compare: openCompare, sdg: openSdg })[btn.dataset.nav]();
+  ({ levels: leaveToLevels, people: openPeople, compare: openCompare, sdg: openSdg, sound: toggleSound, help: startTour })[btn.dataset.nav]();
 });
 // Keyboard shortcuts in a decision: A/B/C or 1/2/3 pick an option (Enter then confirms it).
 document.addEventListener('keydown', (e) => {
@@ -794,6 +813,14 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   options[k].click();
 });
+// Sound: a click blip on every button, and the Sound button in the dock mutes everything.
+function toggleSound() {
+  const off = toggleMute();
+  const btn = document.getElementById('sound-btn');
+  btn.replaceChildren(icon(off ? 'volumeoff' : 'volume'), h('span', {}, off ? 'Muted' : 'Sound'));
+}
+document.addEventListener('click', (e) => { if (e.target.closest('button:not(:disabled):not(#sound-btn)')) play('click'); });
+if (isMuted()) { const b = document.getElementById('sound-btn'); b.replaceChildren(icon('volumeoff'), h('span', {}, 'Muted')); }
 // Lets tests and the demo read the state without reaching into the module.
 window.dontGetFired = { game, levels: LEVELS };
 

@@ -544,3 +544,19 @@ body[data-mode="play"] .hud { right: calc(var(--side) + 44px); }
 .e-hit { font-size: 12px; font-weight: 600; }
 .e-hit.good { color: var(--ok); } .e-hit.bad { color: var(--err); }
 @media (max-width: 480px) { .e-stats { grid-template-columns: 1fr; } .e-title { font-size: 22px; } }
+
+/* the Sound button stays reachable on the menu screens: it moves to the top-right corner */
+body[data-mode="menu"] .dock { display: flex; left: auto; right: 12px; top: 12px; bottom: auto; }
+body[data-mode="menu"] .dock button:not([data-nav="sound"]):not([data-nav="help"]) { display: none; }
+
+/* how-to-play tour */
+.tour { position: fixed; inset: 0; z-index: 40; }
+.tour-spot { position: fixed; border-radius: 14px; border: 3px solid #fff; transition: all .3s ease; pointer-events: none; }
+.tour-card { position: fixed; width: min(340px, calc(100vw - 28px)); background: #fff; border-radius: 16px; padding: 16px; display: grid; gap: 10px; box-shadow: 0 6px 0 rgba(0, 0, 0, .2), 0 18px 40px rgba(0, 0, 0, .3); }
+.tour-card h2 { font-size: 18px; color: var(--text); }
+.tour-card p { margin: 0; font-size: 15px; line-height: 1.45; }
+.tour-card .eyebrow { margin: 0; }
+.tour-dots { display: flex; gap: 6px; }
+.tour-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--edge); }
+.tour-dots i.on { background: var(--li-blue); }
+.tour-card .pill { min-height: 40px; padding: 8px 16px; font-size: 14px; }
