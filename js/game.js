@@ -3,7 +3,8 @@
 // renderer API in docs/rendering.md and the game keeps working if that view cannot start.
 
 import { LEVELS } from './levels/index.js';
-import { DIFFICULTIES, TRIALS, DEFAULT_TRAITS, makeProfile, evaluate, trace, feasible, enumerate } from './sim.js';
+import { DIFFICULTIES, TRIALS, DEFAULT_TRAITS, makeProfile, evaluate, trace, feasible, enumerate, rollPrefs, ending } from './sim.js';
+import { makeRng } from './rng.js';
 import { runSearch, ACO_DEFAULTS } from './aco.js';
 import { h, icon, hydrateIcons, openModal, modalOpen, drawChart, fmt, signed, bar } from './ui.js';
 
@@ -43,6 +44,7 @@ const game = {
   difficulty: 'intern',
   level: null, profile: null,
   name: 'Alex', age: AGES[0],
+  prefs: null, known: [], // hidden likes/dislikes per person, and what the player has seen so far
   plan: [], live: null, // live = trace of the plan so far under the Routine trial
   runId: 0, // bumped on every new run so late callbacks from an old run are ignored
   seed: 1
@@ -53,7 +55,7 @@ let searchToken = null;
 
 const noop = () => {};
 const stub = { loadLevel: noop, moveActor: async () => {}, gather: async () => {}, sendHome: async () => {},
-  setHighlight: noop, showBubble: noop, setIdle: noop, resize: noop, dispose: noop };
+  setHighlight: noop, showBubble: noop, popText: noop, setInset: noop, onHover: noop, setIdle: noop, resize: noop, dispose: noop };
 let renderer = stub;
 
 async function initRenderer() {
@@ -64,6 +66,7 @@ async function initRenderer() {
       overlay: document.getElementById('world-overlay'),
       reducedMotion
     });
+    renderer.onHover(showHoverCard);
     // The world element slides and resizes between the menu and play layouts; keep the view fitted.
     new ResizeObserver(() => renderer.resize()).observe(worldEl);
     window.addEventListener('resize', () => renderer.resize());
@@ -81,7 +84,33 @@ function say(text) { worldStatus.textContent = text; }
 // ---------- small view helpers ----------
 
 // 'menu': office full screen behind the main menu. 'play': office moved aside, decision box in.
-function setMode(mode) { document.body.dataset.mode = mode; }
+function setMode(mode) { document.body.dataset.mode = mode; fitWorld(); }
+// The canvas is always full screen; the office is centred in the space the decision card leaves free.
+function fitWorld() {
+  const narrow = window.matchMedia('(max-width: 860px)').matches;
+  const play = document.body.dataset.mode === 'play';
+  const side = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side'), 10) || 430;
+  draw(() => renderer.setInset(play && !narrow ? side + 16 : 0, play && narrow ? Math.round(window.innerHeight * 0.56) : 0));
+}
+window.addEventListener('resize', () => { if (document.body.dataset.mode === 'play') fitWorld(); });
+
+// Hover card over an office character: role, trust, and what you have learned about them.
+const hoverCard = h('div', { class: 'hover-card', hidden: true });
+document.body.append(hoverCard);
+function showHoverCard(id, x, y) {
+  const idx = game.profile && game.screen !== 'levels' ? game.level.cast.findIndex((p) => p.id === id) : -1;
+  if (idx < 0) { hoverCard.hidden = true; return; }
+  const p = game.level.cast[idx], t = game.live.state.trust[idx], kn = game.known[idx];
+  hoverCard.replaceChildren(
+    h('strong', {}, p.name), h('span', { class: 'muted' }, ` ${p.title}${p.kind === 'boss' ? ' (boss)' : ''}`),
+    h('div', { class: 'kv' }, h('span', {}, 'Trust'), bar(t, mood(t)), h('span', { class: 'px' }, String(t))),
+    h('p', { class: 'learn' }, kn.like ? [icon('heart', 's16'), `Likes ${PHRASE.like[kn.like]}`] : 'Likes: not known yet'),
+    h('p', { class: 'learn' }, kn.dislike ? [icon('alert', 's16'), `Dislikes ${PHRASE.dislike[kn.dislike]}`] : 'Dislikes: not known yet'));
+  hoverCard.hidden = false;
+  const w = hoverCard.offsetWidth, ht = hoverCard.offsetHeight;
+  hoverCard.style.left = `${Math.max(8, Math.min(x + 16, window.innerWidth - w - 8))}px`;
+  hoverCard.style.top = `${Math.max(8, Math.min(y + 16, window.innerHeight - ht - 8))}px`;
+}
 
 function setPanel(...nodes) {
   panel.replaceChildren(...nodes.flat().filter(Boolean));
@@ -92,8 +121,8 @@ const chip = (text, tone = '', ico) => h('span', { class: `chip ${tone}` }, ico 
 const pill = (text, onclick, extra = {}) => h('button', { class: `pill ${extra.secondary ? 'secondary' : ''} ${extra.big ? 'big' : ''}`, type: 'button', onclick, disabled: extra.disabled, autofocus: extra.autofocus }, extra.icon && icon(extra.icon), text);
 const verdictTag = (v) => h('span', { class: `verdict ${v}` }, icon(v === 'Retained' ? 'check' : v === 'Warning' ? 'alert' : 'x', 's16'), v);
 const castName = (i) => game.level.cast[i].name;
-const pips = (on, total, kind, label, now = -1) => h('span', { class: `pips ${kind}`, role: 'img', 'aria-label': label },
-  Array.from({ length: total }, (_, i) => h('i', { class: i < on ? 'on' : i === now ? 'now' : '' })));
+const pips = (on, total, kind, label, now = -1, ghost = 0) => h('span', { class: `pips ${kind}`, role: 'img', 'aria-label': label },
+  Array.from({ length: total }, (_, i) => h('i', { class: i < on ? (i >= on - ghost ? 'on ghost' : 'on') : i === now ? 'now' : '' })));
 
 function levelMeta(level) {
   const bosses = level.cast.filter((p) => p.kind === 'boss').length;
@@ -104,7 +133,7 @@ function levelMeta(level) {
   return `${count(bosses, 'boss', 'bosses')}, ${count(colleagues, 'colleague', 'colleagues')}, ${count(slots, 'decision', 'decisions')} a day, ${count(meetings, 'meeting', 'meetings')}`;
 }
 
-function renderHud() {
+function renderHud(cost = {}) {
   if (game.screen === 'levels' || !game.profile) { hud.hidden = true; return; }
   const s = game.live.state;
   const perDay = game.level.days[0].slots.length;
@@ -121,8 +150,8 @@ function renderHud() {
       h('span', { class: 'px' }, `DAY ${day}/${game.profile.dayCount}`),
       pips(inDay, perDay, 'slots', `${inDay} of ${perDay} decisions made today`, inDay)),
     h('div', { class: 'plate meters' },
-      h('div', { class: 'meter' }, icon('clock', 's16'), h('span', { class: 'px' }, 'TIME'), pips(s.time, b.time, 'time', `Time ${s.time} of ${b.time}`), h('span', { class: 'px' }, String(s.time))),
-      h('div', { class: 'meter' }, icon('zap', 's16'), h('span', { class: 'px' }, 'ENERGY'), pips(s.energy, b.energy, 'energy', `Energy ${s.energy} of ${b.energy}`), h('span', { class: 'px' }, String(s.energy))))
+      h('div', { class: 'meter' }, icon('clock', 's16'), h('span', { class: 'px' }, 'TIME'), pips(s.time, b.time, 'time', `Time ${s.time} of ${b.time}`, -1, cost.time || 0), h('span', { class: 'px' }, String(s.time))),
+      h('div', { class: 'meter' }, icon('zap', 's16'), h('span', { class: 'px' }, 'ENERGY'), pips(s.energy, b.energy, 'energy', `Energy ${s.energy} of ${b.energy}`, -1, cost.energy || 0), h('span', { class: 'px' }, String(s.energy))))
   );
 }
 
@@ -158,14 +187,17 @@ function showMenu(step = 'title') {
 
   if (step === 'title') {
     preview(LEVELS[highest]);
-    card = h('div', { class: 'menu-card' },
-      h('h1', { class: 'logo' }, 'DontGetFired'),
+    card = h('div', { class: 'menu-card hero' },
+      h('h1', { class: 'logo' }, 'Dont', h('br'), 'Get', h('br'), 'Fired'),
       h('p', { class: 'tagline' }, 'A career survival simulation'),
-      h('p', {}, 'City builders simulate a city. Career sites show a profile and a list of jobs. Here you replay a working week, watch the office react, and compare your review with the plan an ant colony finds.'),
       h('div', { class: 'menu-actions' },
-        pill('Start', () => showMenu('stage'), { big: true, icon: 'arrow' }),
+        pill('Start', () => {
+          // fade the title out, then bring in the next screen
+          card.classList.add('leaving');
+          setTimeout(() => showMenu('stage'), reducedMotion ? 0 : 280);
+        }, { big: true, icon: 'arrow' }),
         pill('SDG 8: decent work', openSdg, { secondary: true, icon: 'globe' })),
-      h('p', {}, 'Everything here is fictional: the people, the review and the firing risk.'));
+      h('p', { class: 'fine' }, 'Everything here is fictional: the people, the review and the firing risk.'));
   } else if (step === 'stage') {
     preview(LEVELS[highest]);
     card = h('div', { class: 'menu-card wide' },
@@ -176,7 +208,7 @@ function showMenu(step = 'title') {
       h('div', { class: 'menu-foot' }, pill('Back', () => showMenu('title'), { secondary: true })));
   } else {
     const info = h('div', { class: 'level-info', 'aria-live': 'polite' });
-    const play = pill('Play', () => askName(LEVELS[menuLevel]), { big: true, icon: 'arrow' });
+    const play = pill('Play', () => (game.named ? startRun(LEVELS[menuLevel]) : askName(LEVELS[menuLevel])), { big: true, icon: 'arrow' });
     const tiles = LEVELS.map((level, i) => {
       const open = isUnlocked(i);
       return h('button', { class: `tile ${progress.cleared[level.id] ? 'cleared' : ''}`, type: 'button', disabled: !open, 'aria-pressed': 'false',
@@ -204,6 +236,7 @@ function showMenu(step = 'title') {
         play));
     select(menuLevel);
   }
+  menu.classList.toggle('hero', step === 'title');
   menu.replaceChildren(card);
   if (!modalOpen()) (card.querySelector('.tile[aria-pressed="true"]') || card.querySelector('button'))?.focus({ preventScroll: true });
 }
@@ -235,8 +268,11 @@ function startRun(level, rawName, age) {
   if (rawName !== undefined) {
     game.name = String(rawName).trim().slice(0, 32) || 'Alex';
     game.age = age || AGES[0];
+    game.named = true; // ponytail: asked once per page load; later levels reuse the name
   }
-  game.profile = makeProfile(level, game.difficulty); // live settings are frozen here
+  game.prefs = rollPrefs(level, makeRng((Math.random() * 2 ** 32) >>> 0)); // new personalities every run
+  game.known = level.cast.map(() => ({}));
+  game.profile = makeProfile(level, game.difficulty, undefined, game.prefs); // live settings are frozen here
   game.plan = [];
   game.live = trace(game.profile, game.plan);
   game.seed = 1000 + level.number;
@@ -254,12 +290,11 @@ async function enterSlot(i) {
   const room = ROOM_NAMES[slot.room] || slot.room;
   game.screen = 'play';
   say(`${game.name} is walking to the ${room}.`);
-  setPanel(h('div', { class: 'card' },
+  setPanel(h('div', { class: 'card walking' },
     h('p', { class: 'eyebrow' }, `Day ${entry.day + 1} / ${slot.title}`),
     stepsBar(entry.indexInDay, game.level.days[entry.day].slots.length),
-    h('h2', {}, `Heading to the ${room}`),
-    h('p', { class: 'muted' }, 'Everyone in the office moves on their own. Your decision comes up when you arrive.'),
-    h('div', { class: 'row end' }, pill('Skip the walk', () => { if (run === game.runId && game.plan.length === i) showDecision(i); }, { secondary: true }))));
+    h('h2', {}, `To the ${room}`, h('span', { class: 'dots', 'aria-hidden': 'true' }, '...')),
+    h('div', { class: 'row end' }, pill('Skip', () => { if (run === game.runId && game.plan.length === i) showDecision(i); }, { secondary: true, icon: 'arrow' }))));
   draw(() => renderer.setHighlight(slot.room));
   const walkers = slot.type === 'meeting' ? ['player', ...(slot.with || [])] : ['player'];
   await settle(draw(() => (walkers.length > 1 ? renderer.gather(walkers, slot.room) : renderer.moveActor('player', slot.room))));
@@ -268,45 +303,62 @@ async function enterSlot(i) {
   showDecision(i);
 }
 
+const STYLE_UI = {
+  prompt: ['clock', 'On time'], upfront: ['bell', 'Heads-up'], late: ['alert', 'Late'],
+  solo: ['user', 'Solo'], team: ['users', 'Team up'], skip: ['x', 'Skip']
+};
+const mood = (t) => (t >= 65 ? 'good' : t < 40 ? 'bad' : 'warn');
+
+// Who is in the room: avatar, live trust bar, and what you have learned about them (or a "?").
+function peopleStrip(ids) {
+  const trust = game.live.state.trust;
+  const cast = ids.map((id) => game.level.cast.findIndex((p) => p.id === id)).filter((i) => i >= 0);
+  if (!cast.length) return null;
+  return h('div', { class: 'crew' }, cast.map((i) => {
+    const p = game.level.cast[i], kn = game.known[i];
+    return h('div', { class: `mate ${mood(trust[i])}` },
+      h('span', { class: `avatar ${p.kind === 'boss' ? 'boss' : ''}`, 'aria-hidden': 'true' }, p.name.replace(/^Dr /, '').charAt(0)),
+      h('div', { class: 'mate-body' },
+        h('strong', {}, p.name),
+        bar(trust[i], mood(trust[i])),
+        h('span', { class: 'learn' },
+          kn.like ? [icon('heart', 's16'), PHRASE.like[kn.like]] : '? likes',
+          ' ',
+          kn.dislike ? [icon('alert', 's16'), PHRASE.dislike[kn.dislike]] : '? dislikes')));
+  }));
+}
+
 function showDecision(i) {
   const entry = game.profile.slots[i];
   const slot = entry.slot;
   const ok = feasible(game.profile, game.live.state, i);
   const s = game.live.state;
-  let picked = -1;
   say(`${ROOM_NAMES[slot.room] || slot.room}: ${slot.title}.`);
 
-  const confirm = pill('Confirm choice', () => commit(i, picked), { disabled: true, icon: 'check' });
   const buttons = slot.choices.map((c, k) => {
-    const why = !ok[k] && (c.time > s.time && c.energy > s.energy ? 'Not enough time or energy left today'
-      : c.time > s.time ? 'Not enough time left today' : 'Not enough energy left today');
-    const btn = h('button', { class: 'choice', type: 'button', disabled: !ok[k], 'aria-pressed': 'false',
-      onclick: () => {
-        picked = k;
-        buttons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
-        btn.setAttribute('aria-pressed', 'true');
-        confirm.disabled = false;
-        confirm.focus({ preventScroll: true });
-      } },
+    const why = !ok[k] && (c.time > s.time && c.energy > s.energy ? 'Not enough time or energy'
+      : c.time > s.time ? 'Not enough time' : 'Not enough energy');
+    const [ico, word] = STYLE_UI[entry.choices[k].style];
+    const preview = (on) => () => renderHud(on ? { time: c.time, energy: c.energy } : {});
+    return h('button', { class: `choice style-${entry.choices[k].style}`, type: 'button', disabled: !ok[k],
+      onclick: () => commit(i, k), onmouseenter: preview(true), onfocus: preview(true), onmouseleave: preview(false), onblur: preview(false) },
       h('span', { class: 'key px', 'aria-hidden': 'true' }, 'ABC'[k]),
       h('span', { class: 'choice-label' }, c.label),
-      h('span', { class: 'row' },
-        chip(`${c.time} time`, '', 'clock'), chip(`${c.energy} energy`, '', 'zap'),
-        slot.type !== 'task' && c.late > 0 && chip(`${c.late} min late`, 'warn', 'alert'),
-        why && chip(why, 'bad', 'lock')));
-    return btn;
+      h('span', { class: 'style-tag' }, icon(ico, 's16'), word),
+      h('span', { class: 'cost' },
+        h('span', { class: 'cost-i', title: 'Time' }, icon('clock', 's16'), pips(c.time, Math.max(c.time, 1), 'time', `${c.time} time`)),
+        h('span', { class: 'cost-i', title: 'Energy' }, icon('zap', 's16'), pips(c.energy, Math.max(c.energy, 1), 'energy', `${c.energy} energy`)),
+        slot.type !== 'task' && c.late > 0 && h('span', { class: 'late' }, icon('alert', 's16'), `${c.late}m late`),
+        why && h('span', { class: 'late' }, icon('lock', 's16'), why)));
   });
 
-  const present = (slot.with || []).map((id) => game.level.cast.find((p) => p.id === id)).filter(Boolean);
   setPanel(h('div', { class: 'card' },
     h('p', { class: 'eyebrow' }, `Day ${entry.day + 1} / ${ROOM_NAMES[slot.room] || slot.room}`),
     stepsBar(entry.indexInDay, game.level.days[entry.day].slots.length),
     h('h2', {}, slot.title),
     h('p', { class: 'say' }, slot.situation),
-    present.length > 0 && h('p', { class: 'muted' }, `With: ${present.map((p) => `${p.name} (${p.title})`).join(', ')}`),
-    h('p', { class: 'muted' }, `You have ${s.time} time and ${s.energy} energy left today.`),
-    h('div', { class: 'choices', role: 'group', 'aria-label': 'Your options' }, buttons),
-    h('div', { class: 'row end' }, confirm)));
+    peopleStrip(slot.with || []),
+    h('div', { class: 'choices', role: 'group', 'aria-label': 'Your options' }, buttons)));
   buttons.find((b) => !b.disabled)?.focus({ preventScroll: true });
 }
 
@@ -330,25 +382,65 @@ function commit(i, k) {
   });
   say(choice.outcome);
 
+  const ch = entryChoice(i, k);
   const effects = [];
-  step.trustDelta.forEach((d, idx) => { if (d !== 0) effects.push(chip(`${castName(idx)} trust ${signed(d)}`, d > 0 ? 'good' : 'bad', d > 0 ? 'check' : 'alert')); });
-  if (choice.work > 0) effects.push(chip(`Work credit +${choice.work}`, 'good', 'briefcase'));
-  if (step.late > 0) effects.push(chip(`${step.late} minutes late`, 'warn', 'clock'));
+  const reactions = [];
+  for (const [idx, d] of ch.pref) {
+    const kind = d > 0 ? 'like' : 'dislike';
+    const first = !game.known[idx][kind];
+    game.known[idx][kind] = ch.style;
+    reactions.push(h('p', { class: `react ${d > 0 ? 'good' : 'bad'}` }, icon(d > 0 ? 'heart' : 'alert', 's16'),
+      `${castName(idx)} ${d > 0 ? 'liked' : 'disliked'} that.`, first ? ` Now you know: ${d > 0 ? 'likes' : 'dislikes'} ${PHRASE[kind][ch.style]}.` : ''));
+    draw(() => renderer.showBubble(game.level.cast[idx].id, d > 0 ? 'Nice!' : 'Hmm...', 2200));
+  }
+  let net = 0;
+  step.trustDelta.forEach((d, idx) => {
+    if (d === 0) return;
+    net += d;
+    effects.push(chip(`${castName(idx)} ${signed(d)}`, d > 0 ? 'good' : 'bad', d > 0 ? 'heart' : 'alert'));
+    draw(() => renderer.popText(game.level.cast[idx].id, signed(d), d > 0 ? 'good' : 'bad'));
+  });
+  if (ch.work > 0) {
+    effects.push(chip(`Work +${ch.work}`, 'good', 'briefcase'));
+    draw(() => renderer.popText('player', `WORK +${ch.work}`, 'good'));
+  }
+  if (step.late > 0) {
+    effects.push(chip(`${step.late}m late`, 'warn', 'clock'));
+    draw(() => renderer.popText('player', `${step.late}m LATE`, 'bad'));
+  }
   else if (slot.type !== 'task') effects.push(chip('On time', 'good', 'clock'));
-  if (choice.time || choice.energy) effects.push(chip(`Spent ${choice.time} time, ${choice.energy} energy`));
-  if (!effects.length) effects.push(chip('No immediate effect'));
+  worldEl.classList.remove('fx-good', 'fx-bad');
+  void worldEl.offsetWidth; // restart the animation
+  worldEl.classList.add(step.scoreDelta >= 0 && net >= 0 ? 'fx-good' : 'fx-bad');
 
+  const delta = Number(fmt(step.scoreDelta));
   const next = () => { if (run !== game.runId) return; if (step.dayClosed) showRecap(step.day); else enterSlot(i + 1); };
-  setPanel(h('div', { class: 'card' },
+  const upbeat = step.scoreDelta >= 0 && net >= 0;
+  setPanel(h('div', { class: `card outcome ${upbeat ? 'good' : 'bad'}` },
+    h('p', { class: 'banner' }, icon(upbeat ? 'check' : 'alert'), upbeat ? ['Nice call!', 'Well played!', 'Smooth!'][i % 3] : ['Ouch.', 'That stung.', 'Rough one.'][i % 3]),
     h('p', { class: 'eyebrow' }, `Day ${step.day + 1} / ${slot.title}`),
-    h('h2', {}, choice.label),
-    h('p', { class: 'say' }, choice.outcome),
-    step.ruleFired && h('p', {}, chip('Trust rule', 'warn', 'alert'), ' ', choice.rule.note),
+    h('h2', {}, ch.label),
+    h('p', { class: 'say' }, ch.outcome),
+    h('div', { class: `score-pop ${delta >= 0 ? 'good' : 'bad'}`, role: 'status' }, h('span', { class: 'px' }, 'SCORE'), h('strong', {}, signed(delta))),
+    step.ruleFired && h('p', {}, chip('Trust rule', 'warn', 'alert'), ' ', ch.rule.note),
+    reactions,
     h('div', { class: 'row' }, effects),
-    h('p', { class: 'muted' }, `Today's review score moved by ${signed(Number(fmt(step.scoreDelta)))} (Routine trial).`),
-    h('div', { class: 'row end' }, pill(step.dayClosed ? 'See the day review' : 'Continue', next, { icon: 'arrow', autofocus: true }))));
+    h('div', { class: 'row end' }, pill(step.dayClosed ? 'Day review' : 'Next', next, { icon: 'arrow', autofocus: true }))));
   panel.querySelector('.pill')?.focus({ preventScroll: true });
 }
+
+const entryChoice = (i, k) => game.profile.slots[i].choices[k];
+const PHRASE = {
+  like: { prompt: 'punctual, prepared people', upfront: 'early heads-ups', solo: 'self-reliant work', team: 'working together' },
+  dislike: { late: 'lateness', skip: 'skipped work', solo: 'people going it alone' }
+};
+const BLURB = {
+  'Lone Wolf': 'You did it yourself, every time.',
+  'Team Player': 'You pulled people in and shared the load.',
+  'Clockwork': 'You were on time and ready, day after day.',
+  'Straight Talker': 'You told people early when things slipped.',
+  'Corner-Cutter': 'You skipped or arrived late more often than not.'
+};
 
 function componentRows(day, d) {
   return h('div', { class: 'kv' },
@@ -363,6 +455,17 @@ function historyList(steps, changedFrom) {
     h('span', { class: 'muted' }, `Score ${signed(Number(fmt(st.scoreDelta)))} / ${st.time} time, ${st.energy} energy` +
       (st.work ? ` / work +${st.work}` : '') + (st.late ? ` / ${st.late} min late` : '') +
       st.trustDelta.map((d, idx) => (d ? ` / ${castName(idx)} ${signed(d)}` : '')).join('')))));
+}
+
+function endingCard(result) {
+  const e = ending(game.profile, game.plan);
+  const v = result.trials[0].verdict;
+  const tail = v === 'Retained' ? 'They keep you on.' : v === 'Warning' ? 'You get a formal warning.' : 'They let you go.';
+  return h('div', { class: 'ending' },
+    h('h3', {}, `Ending: ${e.archetype}`),
+    h('p', {}, `${BLURB[e.archetype]} ${tail}`),
+    h('p', { class: 'muted' }, `You matched ${e.liked} likes and tripped ${e.disliked} dislikes. What they were really like:`),
+    h('ul', {}, game.level.cast.map((p, i) => h('li', {}, `${p.name}: likes ${PHRASE.like[game.prefs[i].like]}, dislikes ${PHRASE.dislike[game.prefs[i].dislike]}.`))));
 }
 
 function showRecap(dayIndex) {
@@ -386,7 +489,6 @@ function showRecap(dayIndex) {
     h('ul', { class: 'muted' }, tips.map((t) => h('li', {}, t))),
     h('h3', {}, 'What you chose'),
     historyList(game.live.steps.filter((st) => st.day === dayIndex)),
-    h('p', { class: 'muted' }, 'Verdicts only apply at the end of the week, so you can always finish all three days.'),
     h('div', { class: 'row end' },
       pill('Compare plans', openCompare, { secondary: true, icon: 'chart' }),
       pill(last ? 'See the final review' : `Start Day ${dayIndex + 2}`, () => { if (run !== game.runId) return; if (last) showResults(); else enterSlot(game.plan.length); }, { icon: 'arrow' }))));
@@ -415,6 +517,7 @@ function showResults() {
         h('h4', {}, t.label), h('span', { class: 'px' }, fmt(t.score)), verdictTag(t.verdict),
         h('span', { class: 'muted' }, `Risk index ${fmt(t.risk)}`)))),
       h('p', {}, h('strong', {}, `${fired} of 3 fictional trials`), ' end in Fired. Combined fitness (mean of the three): ', h('span', { class: 'px' }, fmt(result.fitness)), '.'),
+      endingCard(result),
       h('p', { class: 'muted' }, `Avatar age: ${game.age} (0% weight). Scores and the risk index follow this game's made-up rules, not any real workplace.`),
       h('div', { class: 'row end' },
         pill('Compare with ACO', openCompare, { icon: 'chart' }),
@@ -442,19 +545,23 @@ function openPeople() {
         h('span', { class: `avatar ${p.kind === 'boss' ? 'boss' : ''}`, 'aria-hidden': 'true' }, p.name.replace(/^Dr /, '').charAt(0)),
         h('div', {},
           h('strong', {}, p.name), ` / ${p.title}${p.kind === 'boss' ? ' (boss)' : ''}`,
-          h('p', { class: 'muted' }, p.style),
+          h('p', { class: 'muted' }, `First impression: ${p.style}`),
+          h('p', {}, game.known[i].like || game.known[i].dislike
+            ? [game.known[i].like && `Likes ${PHRASE.like[game.known[i].like]}. `, game.known[i].dislike && `Dislikes ${PHRASE.dislike[game.known[i].dislike]}.`]
+            : 'Still getting to know them. Watch how they react.'),
           h('div', { class: 'kv', style: 'grid-template-columns:auto 1fr auto' }, h('span', {}, 'Trust'), bar(trust[i], trust[i] >= 60 ? 'good' : trust[i] < 40 ? 'bad' : 'warn'), h('span', { class: 'px' }, String(trust[i])))))))
     );
   } });
 }
 
 function openSdg() {
-  openModal({ title: 'SDG 8: Decent Work and Economic Growth', narrow: true, build(body) {
-    body.append(
-      h('p', {}, 'United Nations Sustainable Development Goal 8 is about full, productive employment and decent work for all.'),
-      h('p', {}, 'Keeping a job is part of that. DontGetFired is a safe place to practise three habits that help people stay in work: turning up on time, working well with others, and planning a workload that fits the hours and energy you really have.'),
-      h('p', {}, 'Each week is replayable, so you can see how a late arrival, a skipped meeting or a strained relationship compounds over several days, and how a different plan changes the review.'),
-      h('p', { class: 'muted' }, 'This is a fictional learning exercise. The characters, scores and firing risk are invented and do not describe real employers or real people.'));
+  openModal({ title: 'SDG 8: Decent Work', narrow: true, build(body) {
+    body.append(h('div', { class: 'sdg' },
+      h('img', { class: 'sdg-icon', src: 'assets/sdg8.jpg', alt: 'UN Sustainable Development Goal 8: Decent Work and Economic Growth' }),
+      h('div', { class: 'sdg-text' },
+        h('p', {}, 'UN Goal 8 is about ', h('mark', {}, 'decent work for all'), '.'),
+        h('p', {}, 'Practise three habits that keep you employed: ', h('mark', {}, 'being on time'), ', ', h('mark', {}, 'working well with others'), ' and ', h('mark', {}, 'planning a realistic workload'), '.'),
+        h('p', { class: 'muted' }, 'Fictional exercise. No real people or employers.'))));
   } });
 }
 
@@ -509,7 +616,7 @@ function openCompare() {
       stopBtn.hidden = true;
       const seedInput = h('input', { type: 'number', id: 'seed', min: '1', max: '999999', value: String(seed) });
 
-      function whatIf() { return makeProfile(level, game.difficulty, traits); }
+      function whatIf() { return makeProfile(level, game.difficulty, traits, game.prefs); }
 
       function trialCards(result, state) {
         cards.replaceChildren(...result.trials.map((t) => h('div', { class: 'trial' },

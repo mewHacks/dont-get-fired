@@ -19,25 +19,27 @@
   color: #191919;
 }
 .dgf-tag {
-  max-width: 12ch;
+  max-width: 16ch;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font: 600 11px/14px system-ui, sans-serif;
-  border-radius: 4px;
-  padding: 0 4px;
-  box-shadow: 0 1px 0 #004182;
+  font: 700 16px/22px -apple-system, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  border-radius: 10px;
+  padding: 1px 10px;
+  box-shadow: 0 2px 0 rgba(0,0,0,.25);
 }
 .dgf-boss .dgf-tag { background: #191919; color: white; }
 .dgf-player .dgf-tag { background: #f5b800; }
 .dgf-anchor:has(.dgf-bubble) { z-index: 2; }
 .dgf-bubble {
-  bottom: 23px;
-  max-width: min(190px, 50vw);
+  bottom: 32px;
+  max-width: min(220px, 50vw);
   overflow-wrap: anywhere;
-  border: 3px solid #0b2545;
-  padding: 8px;
-  font: 8px/1.6 dgf-pixel, monospace;
+  border: 2px solid #E5E5E5;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 #D0D4DA;
+  padding: 6px 10px;
+  font: 600 12px/1.35 -apple-system, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   transform-origin: bottom center;
 }
 .dgf-bubble::after {
@@ -48,13 +50,31 @@
   width: 8px;
   height: 8px;
   background: white;
-  border: solid #0b2545;
-  border-width: 0 3px 3px 0;
+  border: solid #E5E5E5;
+  border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .dgf-float { animation: dgf-rise 1.4s ease-out forwards; }
   .dgf-pop { animation: dgf-appear 160ms steps(2); }
 }
 @keyframes dgf-appear {
   from { transform: translateX(-50%) scale(.6); }
+}
+
+.dgf-float {
+  position: absolute;
+  bottom: 56px;
+  transform: translateX(-50%);
+  font: 700 18px/1 -apple-system, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  white-space: nowrap;
+  text-shadow: 2px 0 #0b2545, -2px 0 #0b2545, 0 2px #0b2545, 0 -2px #0b2545;
+  z-index: 3;
+}
+.dgf-float.dgf-good { color: #9be7b5; }
+.dgf-float.dgf-bad { color: #ffb4b0; }
+@keyframes dgf-rise {
+  from { opacity: 1; margin-bottom: 0; }
+  70% { opacity: 1; }
+  to { opacity: 0; margin-bottom: 46px; }
 }
