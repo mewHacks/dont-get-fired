@@ -213,6 +213,9 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
   function resize() {
     if (disposed) return;
     view.resize();
+    // Resizing clears the canvas. Redraw at once so the office stays visible while its
+    // container animates between the menu and play layouts.
+    view.draw();
     dirty = true;
   }
 

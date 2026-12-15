@@ -19,6 +19,8 @@ There is no build step, no install, no login and no network request: only HTML, 
 
 - **Three career stages**: Intern (easiest), Fresh Graduate, Experienced (hardest). They weigh collaboration, attendance and delivery differently.
 - **Ten levels**: each is an office with its own people and timetable. Later levels add colleagues, bosses and meetings. Finish a level without being Fired in the Routine trial to open the next one; progress is kept in the browser's local storage. "Unlock all levels" is there for demos.
+- **Main menu**: the office sits full screen behind a translucent card. Start, then pick a career stage, then pick an office; each is its own step.
+- **In play**: the office slides aside and a decision box comes in (from the right on wide screens, from the bottom on phones). Over the office are HUD plates for the character, the day and time/energy pips, and a dock of square buttons (Menu, People, Compare, SDG 8). In a decision, A/B/C or 1/2/3 pick an option and Enter confirms.
 - **Everyone walks on their own**: the camera is fixed, the characters move by themselves, and you only make the decisions.
 - **Compare plans**: replays your decisions under three trials (Routine, Commute disruption, Deadline pressure) and runs ACO and random search with 600 plans each, live, with a chart of best score against plans evaluated.
 

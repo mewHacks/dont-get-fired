@@ -9,32 +9,25 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="js/render/render.css">
 </head>
-<body>
+<body data-mode="menu">
   <a class="skip" href="#panel">Skip to the current decision</a>
 
-  <header class="topbar" id="topbar">
-    <div class="brand">
-      <span class="brand-tile" aria-hidden="true">dgf</span>
-      <span class="brand-name">DontGetFired <span class="brand-sub">Career survival simulation</span></span>
-    </div>
+  <!-- The 3D office. Full screen behind the main menu; slides aside to make room for the decision box in play. -->
+  <section class="world" id="world" aria-label="Office floor">
+    <canvas id="world-canvas" role="img" aria-label="Isometric view of the office. Everything shown here is also described in text."></canvas>
+    <div id="world-overlay" class="world-overlay" aria-hidden="true"></div>
     <div class="hud" id="hud" hidden></div>
-  </header>
+    <p id="world-status" class="world-status" role="status" aria-live="polite"></p>
+    <nav class="dock" id="dock" aria-label="Game menu">
+      <button type="button" data-nav="levels"><span class="ico" data-icon="house"></span><span>Menu</span></button>
+      <button type="button" data-nav="people"><span class="ico" data-icon="users"></span><span>People</span></button>
+      <button type="button" data-nav="compare"><span class="ico" data-icon="chart"></span><span>Compare</span></button>
+      <button type="button" data-nav="sdg"><span class="ico" data-icon="globe"></span><span>SDG 8</span></button>
+    </nav>
+  </section>
 
-  <main class="stage">
-    <section class="world" aria-label="Office floor">
-      <canvas id="world-canvas" role="img" aria-label="Isometric view of the office. Everything shown here is also described in the panel."></canvas>
-      <div id="world-overlay" class="world-overlay" aria-hidden="true"></div>
-      <p id="world-status" class="world-status" role="status" aria-live="polite"></p>
-    </section>
-    <section class="panel" id="panel" tabindex="-1" aria-live="polite" aria-label="Game panel"></section>
-  </main>
-
-  <nav class="bottomnav" aria-label="Game sections">
-    <button type="button" data-nav="levels"><span class="ico" data-icon="house"></span><span>Levels</span></button>
-    <button type="button" data-nav="people"><span class="ico" data-icon="users"></span><span>People</span></button>
-    <button type="button" data-nav="compare"><span class="ico" data-icon="chart"></span><span>Compare plans</span></button>
-    <button type="button" data-nav="sdg"><span class="ico" data-icon="globe"></span><span>SDG 8</span></button>
-  </nav>
+  <main class="menu" id="menu" aria-label="Main menu"></main>
+  <section class="panel" id="panel" tabindex="-1" aria-live="polite" aria-label="Decision box"></section>
 
   <div id="modal-root"></div>
   <noscript><p class="noscript">This game needs JavaScript. Nothing is sent anywhere: it all runs in your browser.</p></noscript>

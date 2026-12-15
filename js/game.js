@@ -16,6 +16,8 @@ const STORE_KEY = 'dontgetfired.progress';
 const BUDGET = ACO_DEFAULTS.ants * ACO_DEFAULTS.iterations;
 
 const panel = document.getElementById('panel');
+const menu = document.getElementById('menu');
+const worldEl = document.getElementById('world');
 const hud = document.getElementById('hud');
 const worldStatus = document.getElementById('world-status');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -62,6 +64,8 @@ async function initRenderer() {
       overlay: document.getElementById('world-overlay'),
       reducedMotion
     });
+    // The world element slides and resizes between the menu and play layouts; keep the view fitted.
+    new ResizeObserver(() => renderer.resize()).observe(worldEl);
     window.addEventListener('resize', () => renderer.resize());
   } catch (err) {
     console.warn('3D view unavailable, continuing without it.', err);
@@ -76,38 +80,49 @@ function say(text) { worldStatus.textContent = text; }
 
 // ---------- small view helpers ----------
 
+// 'menu': office full screen behind the main menu. 'play': office moved aside, decision box in.
+function setMode(mode) { document.body.dataset.mode = mode; }
+
 function setPanel(...nodes) {
   panel.replaceChildren(...nodes.flat().filter(Boolean));
   panel.scrollTop = 0;
   if (!modalOpen()) panel.focus({ preventScroll: true });
 }
-const stat = (ico, label, value) => h('span', { class: 'stat' }, icon(ico), h('span', { class: 'stat-label' }, label), h('span', { class: 'px' }, value));
 const chip = (text, tone = '', ico) => h('span', { class: `chip ${tone}` }, ico && icon(ico, 's16'), text);
-const pill = (text, onclick, extra = {}) => h('button', { class: `pill ${extra.secondary ? 'secondary' : ''}`, type: 'button', onclick, disabled: extra.disabled, autofocus: extra.autofocus }, extra.icon && icon(extra.icon), text);
+const pill = (text, onclick, extra = {}) => h('button', { class: `pill ${extra.secondary ? 'secondary' : ''} ${extra.big ? 'big' : ''}`, type: 'button', onclick, disabled: extra.disabled, autofocus: extra.autofocus }, extra.icon && icon(extra.icon), text);
 const verdictTag = (v) => h('span', { class: `verdict ${v}` }, icon(v === 'Retained' ? 'check' : v === 'Warning' ? 'alert' : 'x', 's16'), v);
 const castName = (i) => game.level.cast[i].name;
+const pips = (on, total, kind, label, now = -1) => h('span', { class: `pips ${kind}`, role: 'img', 'aria-label': label },
+  Array.from({ length: total }, (_, i) => h('i', { class: i < on ? 'on' : i === now ? 'now' : '' })));
 
 function levelMeta(level) {
   const bosses = level.cast.filter((p) => p.kind === 'boss').length;
   const colleagues = level.cast.length - bosses;
   const slots = level.days[0].slots.length;
   const meetings = level.days[0].slots.filter((s) => s.type === 'meeting').length;
-  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  return `${plural(bosses, 'boss').replace('bosss', 'bosses')}, ${plural(colleagues, 'colleague')}, ${plural(slots, 'decision')} a day, ${plural(meetings, 'meeting')}`;
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  return `${count(bosses, 'boss', 'bosses')}, ${count(colleagues, 'colleague', 'colleagues')}, ${count(slots, 'decision', 'decisions')} a day, ${count(meetings, 'meeting', 'meetings')}`;
 }
 
 function renderHud() {
   if (game.screen === 'levels' || !game.profile) { hud.hidden = true; return; }
   const s = game.live.state;
+  const perDay = game.level.days[0].slots.length;
+  const finished = s.days.length === game.profile.dayCount;
   const day = Math.min(game.profile.dayCount, s.days.length + 1);
+  const inDay = finished ? perDay : game.plan.length - s.days.length * perDay;
+  const b = game.level.budgets;
   hud.hidden = false;
   hud.replaceChildren(
-    h('span', { class: 'hud-who' },
+    h('div', { class: 'plate who' },
       h('span', { class: 'avatar', 'aria-hidden': 'true' }, game.name.charAt(0).toUpperCase()),
-      h('span', {}, h('span', { class: 'hud-name' }, game.name), h('br'), h('span', { class: 'hud-role' }, `${game.profile.difficulty.label} / Level ${game.level.number}`))),
-    stat('briefcase', 'Day', `${day}/${game.profile.dayCount}`),
-    stat('clock', 'Time', `${s.time}/${game.level.budgets.time}`),
-    stat('zap', 'Energy', `${s.energy}/${game.level.budgets.energy}`)
+      h('div', {}, h('div', { class: 'hud-name' }, game.name), h('div', { class: 'hud-role px' }, `${game.profile.difficulty.label} / LV ${game.level.number}`))),
+    h('div', { class: 'plate day' },
+      h('span', { class: 'px' }, `DAY ${day}/${game.profile.dayCount}`),
+      pips(inDay, perDay, 'slots', `${inDay} of ${perDay} decisions made today`, inDay)),
+    h('div', { class: 'plate meters' },
+      h('div', { class: 'meter' }, icon('clock', 's16'), h('span', { class: 'px' }, 'TIME'), pips(s.time, b.time, 'time', `Time ${s.time} of ${b.time}`), h('span', { class: 'px' }, String(s.time))),
+      h('div', { class: 'meter' }, icon('zap', 's16'), h('span', { class: 'px' }, 'ENERGY'), pips(s.energy, b.energy, 'energy', `Energy ${s.energy} of ${b.energy}`), h('span', { class: 'px' }, String(s.energy))))
   );
 }
 
@@ -115,8 +130,6 @@ function updateNav() {
   const inRun = !!game.profile && game.screen !== 'levels';
   document.querySelector('[data-nav="people"]').disabled = !inRun;
   document.querySelector('[data-nav="compare"]').disabled = !inRun || game.live.state.days.length === 0;
-  document.querySelectorAll('.bottomnav button').forEach((b) => b.removeAttribute('aria-current'));
-  if (game.screen === 'levels') document.querySelector('[data-nav="levels"]').setAttribute('aria-current', 'true');
 }
 
 function stepsBar(done, total) {
@@ -124,57 +137,75 @@ function stepsBar(done, total) {
     Array.from({ length: total }, (_, i) => h('span', { class: i < done ? 'done' : i === done ? 'now' : '' })));
 }
 
-// ---------- level select ----------
+// ---------- main menu: title, then career stage, then office ----------
 
-function showLevels() {
+const TIERS = { intern: 'EASY', freshGraduate: 'NORMAL', experienced: 'HARD' };
+let menuLevel = 0;
+
+function showMenu(step = 'title') {
   cancelSearch();
   game.runId++;
   game.screen = 'levels';
   game.profile = null;
+  setMode('menu');
   renderHud(); updateNav();
-  const backdrop = LEVELS[Math.max(0, LEVELS.findLastIndex((_, i) => isUnlocked(i)))];
-  draw(() => { renderer.loadLevel(backdrop, { name: 'You' }); renderer.setHighlight(null); renderer.setIdle(true); });
+  panel.replaceChildren();
   say('');
+  const highest = Math.max(0, LEVELS.findLastIndex((_, i) => isUnlocked(i)));
+  if (!isUnlocked(menuLevel)) menuLevel = highest;
+  const preview = (level) => draw(() => { renderer.loadLevel(level, { name: 'You' }); renderer.setHighlight(null); renderer.setIdle(true); });
+  let card;
 
-  const blurb = h('p', { class: 'muted' }, DIFFICULTIES[game.difficulty].blurb);
-  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Career stage' },
-    Object.values(DIFFICULTIES).map((d) => h('button', {
-      type: 'button', 'aria-pressed': String(d.id === game.difficulty),
-      onclick: (e) => {
-        game.difficulty = d.id;
-        seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-        e.currentTarget.setAttribute('aria-pressed', 'true');
-        blurb.textContent = d.blurb;
-      }
-    }, d.label)));
-
-  const list = h('ol', { class: 'levels' }, LEVELS.map((level, i) => {
-    const open = isUnlocked(i);
-    const cleared = !!progress.cleared[level.id];
-    return h('li', {}, h('button', { class: 'level', type: 'button', disabled: !open, onclick: () => askName(level) },
-      h('span', { class: 'level-num px', 'aria-hidden': 'true' }, String(level.number)),
-      h('span', {}, h('span', { class: 'level-title' }, `Level ${level.number}: ${level.title}`), h('br'),
-        h('span', { class: 'level-meta' }, open ? levelMeta(level) : `Locked. Survive Level ${level.number - 1} to open it.`)),
-      open ? (cleared ? chip('Survived', 'good', 'check') : chip('Open', '', 'star')) : chip('Locked', '', 'lock')));
-  }));
-
-  const unlock = h('label', { class: 'check' },
-    h('input', { type: 'checkbox', checked: progress.unlockAll, onchange: (e) => { progress.unlockAll = e.target.checked; saveProgress(); showLevels(); } }),
-    'Unlock all levels (demo mode)');
-
-  setPanel(
-    h('div', { class: 'card' },
-      h('p', { class: 'eyebrow' }, 'Career survival simulation'),
-      h('h2', {}, 'Can you make it to the end of the week?'),
-      h('p', {}, 'City builders simulate a city. Career sites show a profile and a list of jobs. DontGetFired lets you replay a working week: pick how to spend your time and energy, watch the office react, then compare your performance review with the plan an ant colony finds.'),
-      h('p', { class: 'muted' }, 'Everything here is fictional: the people, the review and the firing risk.')),
-    h('div', { class: 'card' },
-      h('h3', {}, '1. Choose your career stage'), seg, blurb),
-    h('div', { class: 'card' },
-      h('h3', {}, '2. Choose an office'),
-      h('p', { class: 'muted' }, 'Each level is a three-day week. Later levels add colleagues, bosses and meetings.'),
-      list, unlock)
-  );
+  if (step === 'title') {
+    preview(LEVELS[highest]);
+    card = h('div', { class: 'menu-card' },
+      h('h1', { class: 'logo' }, 'DontGetFired'),
+      h('p', { class: 'tagline' }, 'A career survival simulation'),
+      h('p', {}, 'City builders simulate a city. Career sites show a profile and a list of jobs. Here you replay a working week, watch the office react, and compare your review with the plan an ant colony finds.'),
+      h('div', { class: 'menu-actions' },
+        pill('Start', () => showMenu('stage'), { big: true, icon: 'arrow' }),
+        pill('SDG 8: decent work', openSdg, { secondary: true, icon: 'globe' })),
+      h('p', {}, 'Everything here is fictional: the people, the review and the firing risk.'));
+  } else if (step === 'stage') {
+    preview(LEVELS[highest]);
+    card = h('div', { class: 'menu-card wide' },
+      h('h1', { class: 'menu-title' }, 'Choose your career stage'),
+      h('div', { class: 'stages' }, Object.values(DIFFICULTIES).map((d) => h('button', { class: 'stage-btn', type: 'button',
+        onclick: () => { game.difficulty = d.id; showMenu('levels'); } },
+        h('span', { class: 'tier' }, TIERS[d.id]), h('strong', {}, d.label), h('span', { class: 'blurb' }, d.blurb.replace(/^(Easiest|Balanced|Hardest)\. /, ''))))),
+      h('div', { class: 'menu-foot' }, pill('Back', () => showMenu('title'), { secondary: true })));
+  } else {
+    const info = h('div', { class: 'level-info', 'aria-live': 'polite' });
+    const play = pill('Play', () => askName(LEVELS[menuLevel]), { big: true, icon: 'arrow' });
+    const tiles = LEVELS.map((level, i) => {
+      const open = isUnlocked(i);
+      return h('button', { class: `tile ${progress.cleared[level.id] ? 'cleared' : ''}`, type: 'button', disabled: !open, 'aria-pressed': 'false',
+        'aria-label': `Level ${level.number}: ${level.title}${open ? (progress.cleared[level.id] ? ', survived' : '') : ', locked'}`,
+        onclick: () => select(i) },
+        open ? String(level.number) : icon('lock'), h('small', {}, open ? (progress.cleared[level.id] ? 'DONE' : 'OPEN') : 'LOCKED'));
+    });
+    const select = (i) => {
+      menuLevel = i;
+      tiles.forEach((t, k) => t.setAttribute('aria-pressed', String(k === i)));
+      const level = LEVELS[i];
+      info.replaceChildren(h('h3', {}, `Level ${level.number}: ${level.title}`), h('p', {}, level.summary), h('p', { class: 'muted' }, levelMeta(level)));
+      preview(level);
+    };
+    card = h('div', { class: 'menu-card wide' },
+      h('h1', { class: 'menu-title' }, 'Choose an office'),
+      h('p', {}, `${DIFFICULTIES[game.difficulty].label}. Survive a three-day week to open the next office.`),
+      h('ol', { class: 'tiles' }, tiles.map((t) => h('li', {}, t))),
+      info,
+      h('div', { class: 'menu-foot' },
+        pill('Back', () => showMenu('stage'), { secondary: true }),
+        h('label', { class: 'check' },
+          h('input', { type: 'checkbox', checked: progress.unlockAll, onchange: (e) => { progress.unlockAll = e.target.checked; saveProgress(); showMenu('levels'); } }),
+          'Unlock all (demo)'),
+        play));
+    select(menuLevel);
+  }
+  menu.replaceChildren(card);
+  if (!modalOpen()) (card.querySelector('.tile[aria-pressed="true"]') || card.querySelector('button'))?.focus({ preventScroll: true });
 }
 
 function askName(level) {
@@ -210,6 +241,7 @@ function startRun(level, rawName, age) {
   game.live = trace(game.profile, game.plan);
   game.seed = 1000 + level.number;
   game.screen = 'play';
+  setMode('play'); // the office slides aside and the decision box comes in
   draw(() => { renderer.loadLevel(level, { name: game.name }); renderer.setIdle(true); });
   renderHud(); updateNav();
   enterSlot(0);
@@ -254,7 +286,9 @@ function showDecision(i) {
         buttons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
         btn.setAttribute('aria-pressed', 'true');
         confirm.disabled = false;
+        confirm.focus({ preventScroll: true });
       } },
+      h('span', { class: 'key px', 'aria-hidden': 'true' }, 'ABC'[k]),
       h('span', { class: 'choice-label' }, c.label),
       h('span', { class: 'row' },
         chip(`${c.time} time`, '', 'clock'), chip(`${c.energy} energy`, '', 'zap'),
@@ -268,7 +302,7 @@ function showDecision(i) {
     h('p', { class: 'eyebrow' }, `Day ${entry.day + 1} / ${ROOM_NAMES[slot.room] || slot.room}`),
     stepsBar(entry.indexInDay, game.level.days[entry.day].slots.length),
     h('h2', {}, slot.title),
-    h('p', {}, slot.situation),
+    h('p', { class: 'say' }, slot.situation),
     present.length > 0 && h('p', { class: 'muted' }, `With: ${present.map((p) => `${p.name} (${p.title})`).join(', ')}`),
     h('p', { class: 'muted' }, `You have ${s.time} time and ${s.energy} energy left today.`),
     h('div', { class: 'choices', role: 'group', 'aria-label': 'Your options' }, buttons),
@@ -308,7 +342,7 @@ function commit(i, k) {
   setPanel(h('div', { class: 'card' },
     h('p', { class: 'eyebrow' }, `Day ${step.day + 1} / ${slot.title}`),
     h('h2', {}, choice.label),
-    h('p', {}, choice.outcome),
+    h('p', { class: 'say' }, choice.outcome),
     step.ruleFired && h('p', {}, chip('Trust rule', 'warn', 'alert'), ' ', choice.rule.note),
     h('div', { class: 'row' }, effects),
     h('p', { class: 'muted' }, `Today's review score moved by ${signed(Number(fmt(step.scoreDelta)))} (Routine trial).`),
@@ -386,7 +420,7 @@ function showResults() {
         pill('Compare with ACO', openCompare, { icon: 'chart' }),
         pill('Replay this level', () => startRun(game.level), { secondary: true, icon: 'rotate' }),
         nextLevel && isUnlocked(index + 1) && pill(`Level ${nextLevel.number}`, () => startRun(nextLevel), { secondary: true, icon: 'arrow' }),
-        pill('All levels', showLevels, { secondary: true, icon: 'house' }))),
+        pill('All levels', () => showMenu('levels'), { secondary: true, icon: 'house' }))),
     h('div', { class: 'card' },
       h('h3', {}, 'Day by day (Routine trial)'),
       h('table', { class: 'plain' },
@@ -426,12 +460,12 @@ function openSdg() {
 
 function leaveToLevels() {
   if (game.screen === 'levels') return;
-  if (game.screen === 'results') { showLevels(); return; }
+  if (game.screen === 'results') { showMenu('levels'); return; }
   openModal({ title: 'Leave this week?', narrow: true, build(body, modal) {
     body.append(h('p', {}, 'Your decisions in this run will be lost. Levels you have already survived stay open.'),
       h('div', { class: 'row end' },
         pill('Keep playing', () => modal.close(), { secondary: true, autofocus: true }),
-        pill('Leave', () => { modal.close(); showLevels(); })));
+        pill('Leave', () => { modal.close(); showMenu('levels'); })));
   } });
 }
 
@@ -623,13 +657,22 @@ function openCompare() {
 // ---------- start ----------
 
 hydrateIcons();
-document.querySelector('.bottomnav').addEventListener('click', (e) => {
+document.getElementById('dock').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-nav]');
   if (!btn || btn.disabled) return;
   ({ levels: leaveToLevels, people: openPeople, compare: openCompare, sdg: openSdg })[btn.dataset.nav]();
+});
+// Keyboard shortcuts in a decision: A/B/C or 1/2/3 pick an option (Enter then confirms it).
+document.addEventListener('keydown', (e) => {
+  if (modalOpen() || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const k = { a: 0, b: 1, c: 2, 1: 0, 2: 1, 3: 2 }[e.key.toLowerCase()];
+  const options = panel.querySelectorAll('.choice');
+  if (k === undefined || !options[k] || options[k].disabled) return;
+  e.preventDefault();
+  options[k].click();
 });
 // Lets tests and the demo read the state without reaching into the module.
 window.dontGetFired = { game, levels: LEVELS };
 
 await initRenderer();
-showLevels();
+showMenu('title');
