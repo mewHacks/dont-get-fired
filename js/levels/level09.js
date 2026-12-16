@@ -5,323 +5,323 @@ const line = (who, text) => ({ who, text });
 // Same costs every morning; the story and the wording change per day.
 const clockIn = (day, bossId, bossName, situation, scene, replies) => ({
   id: `d${day}s1`, type: 'clockIn', room: 'lobby', with: [],
-  title: 'Lobby clock-in',
+  title: 'Morning clock-in',
   situation, scene,
   choices: [
-    { id: `d${day}s1a`, label: 'Arrive early', time: 1, energy: 1, work: 0, late: 0, trust: {},
-      outcome: 'You open regional workbooks before the finance floor fills up.', reply: replies[0] },
-    { id: `d${day}s1b`, label: `Notify ${bossName} of a 5-minute delay`, time: 0, energy: 1, work: 0, late: 5, trust: { [bossId]: 3 },
-      outcome: `${bossName} notes your heads-up ahead of morning ledger checks.`, reply: replies[1] },
-    { id: `d${day}s1c`, label: 'Clock in 20 minutes late', time: 0, energy: 0, work: 0, late: 20, trust: {},
-      outcome: 'Shared spreadsheets already show three active cursors when you log on.', reply: replies[2] }
+    { id: `d${day}s1a`, label: 'Come in early', time: 1, energy: 1, work: 0, late: 0, trust: {},
+      outcome: 'You open the account files before the finance floor fills up.', reply: replies[0] },
+    { id: `d${day}s1b`, label: `Message ${bossName}: "5 minutes late"`, time: 0, energy: 1, work: 0, late: 5, trust: { [bossId]: 3 },
+      outcome: `${bossName} notes it before the morning check.`, reply: replies[1] },
+    { id: `d${day}s1c`, label: 'Reach 20 minutes late', time: 0, energy: 0, work: 0, late: 20, trust: {},
+      outcome: 'Three people are already working in the shared file when you log on.', reply: replies[2] }
   ]
 });
 
 export default {
   id: 'level09',
   number: 9,
-  title: 'Three Layers Up',
-  summary: 'A director, a manager and a supervisor watch every forecast across a reorganising finance floor.',
+  title: 'Three Bosses',
+  summary: 'A director, a manager and a supervisor all watching your numbers. No pressure.',
   budgets: { time: 10, energy: 9 },
   workTarget: { intern: 11, freshGraduate: 13, experienced: 14 },
   rooms: ['lobby', 'openOffice', 'meetingRoom', 'managerOffice', 'breakRoom', 'boardRoom', 'directorOffice'],
   cast: [
-    { id: 'arden', name: 'Arden', kind: 'boss', title: 'Finance Director', startTrust: 50, home: 'directorOffice',
-      style: 'Focuses on board-level narrative and punishes messy internal politics reaching the top office.' },
-    { id: 'lennox', name: 'Lennox', kind: 'boss', title: 'Ledger Manager', startTrust: 52, home: 'managerOffice',
-      style: 'Protective of unit boundaries; expects every upward deck to clear the manager office first.' },
-    { id: 'valen', name: 'Valen', kind: 'boss', title: 'Audit Supervisor', startTrust: 40, home: 'openOffice',
-      style: 'Demands footnote proof on every restated line before signing off.' },
-    { id: 'harper', name: 'Harper', kind: 'colleague', title: 'Regional Analyst', startTrust: 48, home: 'openOffice',
-      style: 'Owns three regional sheets and shares clean rollups when paired.' },
-    { id: 'sloane', name: 'Sloane', kind: 'colleague', title: 'Tax Specialist', startTrust: 44, home: 'openOffice',
-      style: 'Quiet authority on statutory adjustments under the new fiscal rule.' },
-    { id: 'briar', name: 'Briar', kind: 'colleague', title: 'Cost Modeller', startTrust: 58, home: 'openOffice',
-      style: 'Fast spreadsheet builder who helps stress-test margin scenarios.' },
-    { id: 'greer', name: 'Greer', kind: 'colleague', title: 'Consolidation Clerk', startTrust: 52, home: 'openOffice',
-      style: 'Tracks version control across shared workbooks.' },
-    { id: 'tatum', name: 'Tatum', kind: 'colleague', title: 'Risk Reviewer', startTrust: 38, home: 'openOffice',
-      style: 'Sceptical checker who spots optimistic assumptions quickly.' }
+    { id: 'arden', name: 'Rohana', kind: 'boss', title: 'Finance Director', startTrust: 50, home: 'directorOffice',
+      style: 'Wants a simple story for the board. Hates office drama reaching the top.' },
+    { id: 'lennox', name: 'Mr Tan', kind: 'boss', title: 'Accounts Manager', startTrust: 52, home: 'managerOffice',
+      style: 'Protective of their team. Wants to see everything before it goes higher.' },
+    { id: 'valen', name: 'Vimala', kind: 'boss', title: 'Audit Supervisor', startTrust: 40, home: 'openOffice',
+      style: 'Wants proof for every single number before signing.' },
+    { id: 'harper', name: 'Haziq', kind: 'colleague', title: 'Branch Analyst', startTrust: 48, home: 'openOffice',
+      style: 'Handles three branch files and shares neatly if you team up.' },
+    { id: 'sloane', name: 'Pei Shan', kind: 'colleague', title: 'Tax Expert', startTrust: 44, home: 'openOffice',
+      style: 'Quiet, but knows the new tax rules inside out.' },
+    { id: 'briar', name: 'Ganesh', kind: 'colleague', title: 'Budget Planner', startTrust: 58, home: 'openOffice',
+      style: 'Very fast in Excel. Good at "what if" numbers.' },
+    { id: 'greer', name: 'Liyana', kind: 'colleague', title: 'Accounts Clerk', startTrust: 52, home: 'openOffice',
+      style: 'Keeps track of which file version is the latest. A lifesaver.' },
+    { id: 'tatum', name: 'Jia Wen', kind: 'colleague', title: 'Risk Checker', startTrust: 38, home: 'openOffice',
+      style: 'Doubtful person who catches numbers that are too nice.' }
   ],
   days: [
     { slots: [
-      clockIn(1, 'lennox', 'Lennox', 'New fiscal restatement memos wait on every printer while the lift queue drags. How do you arrive?', [
-        line('narrator', 'Day one of the restatement. It is 8:53 and the lift queue crawls past the memo printers.'),
-        line('lennox', 'Morning. Five regional ledgers need restating today. I want clean numbers before the sync.'),
-        line('you', 'The queue is slow and the memos are everywhere. How do I start?')
+      clockIn(1, 'lennox', 'Mr Tan', 'New tax rule memos are on every printer and the lift queue is slow. How?', [
+        line('narrator', 'Day one of redoing the accounts. 8:53 and the lift queue crawls.'),
+        line('lennox', 'Morning. Five branches to redo today. I want clean numbers before we meet.'),
+        line('you', 'Slow queue, memos everywhere. Where to start?')
       ], [
-        [line('narrator', 'You beat the queue to the floor and open the regional workbooks before nine.')],
-        [line('you', 'The lift queue is bad. I will be five minutes.'),
-         line('lennox', 'Noted. The ledger checks keep until you are up.')],
-        [line('narrator', 'You log on at 9:20. Three cursors are already moving in the shared sheets.')]
+        [line('narrator', 'You beat the queue and open the branch files before nine.')],
+        [line('you', 'Lift queue is bad. Five minutes.'),
+         line('lennox', 'Okay. The checking can wait till you\'re up.')],
+        [line('narrator', 'You log on at 9:20. Three people are already typing in the shared file.')]
       ]),
       { id: 'd1s2', type: 'task', room: 'openOffice', with: ['valen', 'harper', 'sloane'],
-        title: 'Regional tax reconciliation',
-        situation: 'Five regional ledgers need restating under updated tax rules. Valen, Harper and Sloane are splitting the tabs.',
+        title: 'Redo the branch taxes',
+        situation: 'Five branch accounts must be redone using the new tax rules. Who does what?',
         scene: [
-          line('valen', 'New fiscal rules hit every tax footnote. Nothing gets signed until the proof ties out.'),
-          line('harper', 'I have three regional sheets open. Sloane carries the statutory adjustments.'),
-          line('sloane', 'The adjustments are quiet but strict. Follow them and the tabs hold.'),
-          line('you', 'Five ledgers, one morning. Where do we start?')
+          line('valen', 'New tax rules change every note. Nothing gets signed without proof.'),
+          line('harper', 'I have three branch files open. Pei Shan handles the tax changes.'),
+          line('sloane', 'The changes are small but strict. Follow them and it will balance.'),
+          line('you', 'Five branches, one morning. Where do we start?')
         ],
         choices: [
-          { id: 'd1s2a', label: 'Reconcile tax footnotes with Valen, Harper and Sloane', time: 3, energy: 3, work: 5, late: 0, trust: { valen: 9, sloane: 8, harper: 6 },
-            outcome: 'Every regional tax line ties out to statutory proof and Valen initials the tab.',
-            reply: [line('valen', 'Every tax line ties to statutory proof. That is how the tab gets initialled.')] },
-          { id: 'd1s2b', label: 'Merge regional rollups fast with Harper and Sloane', time: 2, energy: 2, work: 4, late: 0, trust: { harper: 6, sloane: 5, lennox: 3 },
-            outcome: 'Top-line totals merge cleanly ahead of midday sync.',
-            reply: [line('harper', 'Rollups merged, top lines clean before the midday sync.'),
-              line('sloane', 'Tax notes attached. The totals hold.')] },
-          { id: 'd1s2c', label: 'Carry forward unadjusted totals', time: 0, energy: 0, work: 0, late: 0, trust: { valen: -4 },
-            outcome: 'Old tax assumptions remain untouched in the draft workbook.',
-            reply: [line('valen', 'Unadjusted totals on my desk. That is not a restatement.')] }
+          { id: 'd1s2a', label: 'Check every tax line together', time: 3, energy: 3, work: 5, late: 0, trust: { valen: 9, sloane: 8, harper: 6 },
+            outcome: 'Every branch tax line has proof, and Vimala signs each one.',
+            reply: [line('valen', 'Every line has proof. That\'s how you get my signature.')] },
+          { id: 'd1s2b', label: 'Just combine the totals quickly', time: 2, energy: 2, work: 4, late: 0, trust: { harper: 6, sloane: 5, lennox: 3 },
+            outcome: 'The totals are combined before lunch.',
+            reply: [line('harper', 'Totals combined and clean before the noon meeting.'),
+              line('sloane', 'Tax notes attached. It holds.')] },
+          { id: 'd1s2c', label: 'Keep the old tax numbers', time: 0, energy: 0, work: 0, late: 0, trust: { valen: -4 },
+            outcome: 'The old tax numbers are still sitting in the file.',
+            reply: [line('valen', 'Old numbers? That\'s not redoing anything.')] }
         ] },
       { id: 'd1s3', type: 'meeting', room: 'meetingRoom', with: ['lennox', 'valen', 'greer', 'tatum'],
-        title: 'Unit audit sync',
-        situation: 'Lennox and Valen review ledger version control before presenting scope to Director Arden.',
+        title: 'Which file is the latest?',
+        situation: 'Mr Tan and Vimala check the file versions before it goes to the director.',
         scene: [
-          line('lennox', 'We review version control before scope goes to Director Arden. Every line must be traceable.'),
-          line('valen', 'And every restated line needs footnote proof. No exceptions.'),
-          line('greer', 'The version log is open. I keep the master file straight.'),
-          line('you', 'Walk it through clean, or let the actions close without us.')
+          line('lennox', 'Check versions before this goes to the director. I must be able to trace every line.'),
+          line('valen', 'And every changed number needs proof. No exception.'),
+          line('greer', 'The change log is open. I keep the master file tidy.'),
+          line('you', 'Go through it properly, or let them decide without you.')
         ],
         choices: [
-          { id: 'd1s3a', label: 'Walk through version controls on time', time: 2, energy: 2, work: 1, late: 0, trust: { lennox: 5, valen: 5, greer: 4 },
-            outcome: 'Your clean version log satisfies both Lennox and Valen.',
-            reply: [line('lennox', 'Clean log, clean unit. That is what goes upstairs.')] },
-          { id: 'd1s3b', label: 'Join 10 minutes late with variance list', time: 1, energy: 1, work: 1, late: 10, trust: { lennox: 2, valen: 2 },
-            outcome: 'Your variance list covers key lines despite the late join.',
-            reply: [line('valen', 'Ten minutes late, but the variance list covers the key lines.')] },
+          { id: 'd1s3a', label: 'Show the file history on time', time: 2, energy: 2, work: 1, late: 0, trust: { lennox: 5, valen: 5, greer: 4 },
+            outcome: 'Your tidy change log satisfies both Mr Tan and Vimala.',
+            reply: [line('lennox', 'Clean log, clean team. That goes upstairs.')] },
+          { id: 'd1s3b', label: 'Join 10 minutes late with the differences', time: 1, energy: 1, work: 1, late: 10, trust: { lennox: 2, valen: 2 },
+            outcome: 'Your list of differences covers the important lines.',
+            reply: [line('valen', 'Ten minutes late, but the main differences are listed.')] },
           { id: 'd1s3c', label: 'Join 25 minutes late', time: 0, energy: 0, work: 0, late: 25, trust: { lennox: -4, valen: -4 },
-            outcome: 'Unit actions closed before you sat down.',
-            reply: [line('lennox', 'You missed the version walk. The actions closed without you.')] }
+            outcome: 'Everything was decided before you sat down.',
+            reply: [line('lennox', 'You missed it. We decided without you.')] }
         ] },
       { id: 'd1s4', type: 'meeting', room: 'boardRoom', with: ['arden', 'lennox', 'briar'],
-        title: 'Steering scope briefing',
-        situation: 'Director Arden enters the boardroom expecting a crisp summary of restatement exposure.',
+        title: 'Brief the director',
+        situation: 'The director walks in wanting a short summary of what changed.',
         scene: [
-          line('arden', 'I expect a crisp summary of restatement exposure. The board will ask one question: what changed.'),
-          line('lennox', 'The unit numbers are ready, if we present them straight.'),
-          line('briar', 'I have the margin chart if you need a visual.'),
-          line('you', 'Arden wants the narrative tight. We hand it over clean.')
+          line('arden', 'Keep it short. The board will ask one thing: what changed?'),
+          line('lennox', 'Our numbers are ready, if we present them clearly.'),
+          line('briar', 'I have a chart if you need a picture.'),
+          line('you', 'The director wants it tight. We give it clean.')
         ],
         choices: [
-          { id: 'd1s4a', label: 'Present exposure summary prepared on time', time: 2, energy: 2, work: 1, late: 0, trust: { arden: 5, lennox: 4, briar: 4 },
-            outcome: 'Arden appreciates the tight framing and Lennox backs your timeline.',
-            reply: [line('arden', 'Tight framing. That is the story I take upstairs.')] },
-          { id: 'd1s4b', label: 'Join 10 minutes late with Briar\'s margin chart', time: 1, energy: 1, work: 1, late: 10, trust: { arden: 2, briar: 3 },
-            outcome: 'Briar\'s margin chart lands well, though Arden notes the late arrival.',
-            reply: [line('briar', 'The margin chart landed. Arden noted the late start, though.')] },
+          { id: 'd1s4a', label: 'Present the summary on time', time: 2, energy: 2, work: 1, late: 0, trust: { arden: 5, lennox: 4, briar: 4 },
+            outcome: 'The director likes your simple summary and Mr Tan supports your timing.',
+            reply: [line('arden', 'Simple and clear. That\'s what I\'ll tell the board.')] },
+          { id: 'd1s4b', label: 'Join 10 minutes late with Ganesh\'s chart', time: 1, energy: 1, work: 1, late: 10, trust: { arden: 2, briar: 3 },
+            outcome: 'The chart goes down well, but the director notes you\'re late.',
+            reply: [line('briar', 'The chart helped. I did notice you were late.')] },
           { id: 'd1s4c', label: 'Join 25 minutes late', time: 0, energy: 0, work: 0, late: 25, trust: { arden: -5, lennox: -3 },
-            outcome: 'Arden has already moved to the final slide when you enter.',
-            reply: [line('arden', 'You joined on the final slide. That is not how we brief the board.')] }
+            outcome: 'The director is already on the last slide when you walk in.',
+            reply: [line('arden', 'You came in on the last slide. That\'s not how we brief.')] }
         ] },
       { id: 'd1s5', type: 'task', room: 'openOffice', with: ['lennox', 'briar', 'greer'],
-        title: 'Restated workbook lock',
-        situation: 'Day one closes with five regional sheets needing consolidation into the master ledger.',
+        title: 'Close day-one accounts',
+        situation: 'Five branch files must go into the main account file tonight.',
         scene: [
-          line('lennox', 'Day one closes with five regional sheets. The master ledger locks tonight, balanced or flagged.'),
-          line('briar', 'I can build the consolidation fast if you feed me the regions.'),
-          line('greer', 'The master file is open. Version history is clean so far.'),
-          line('you', 'Lock it complete, lock it partial, or leave it red overnight.')
+          line('lennox', 'Five branch files today. The main file locks tonight, balanced or marked.'),
+          line('briar', 'I can combine them fast if you pass me the branches.'),
+          line('greer', 'Main file is open. No mess in the history so far.'),
+          line('you', 'Lock it complete, lock it partly, or leave it red overnight.')
         ],
         choices: [
-          { id: 'd1s5a', label: 'Deliver full restated master workbook', time: 4, energy: 4, work: 7, late: 0, trust: { lennox: 6, briar: 5, greer: 5 },
-            outcome: 'All five regions balance to the cent inside Greer\'s master file.',
-            reply: [line('greer', 'All five regions balance to the cent. Master file locked.')] },
-          { id: 'd1s5b', label: 'Submit core schedules with Greer and Briar', time: 2, energy: 2, work: 4, late: 0, trust: { greer: 6, briar: 5, lennox: 3 },
-            outcome: 'Primary schedules lock cleanly with secondary tabs queued for morning.',
-            reply: [line('briar', 'Core schedules in, secondary tabs queued. Clean enough to lock.')] },
-          { id: 'd1s5c', label: 'Flag open variances and log off', time: 0, energy: 0, work: 0, late: 0, trust: { lennox: -6, valen: -3 },
-            outcome: 'Unbalanced regional totals sit red in the master file overnight.',
-            reply: [line('lennox', 'Red variances overnight. That is how morning starts badly.')] }
+          { id: 'd1s5a', label: 'Finish the whole main file', time: 4, energy: 4, work: 7, late: 0, trust: { lennox: 6, briar: 5, greer: 5 },
+            outcome: 'All five branches balance to the last sen.',
+            reply: [line('greer', 'All five balance to the last sen. File locked.')] },
+          { id: 'd1s5b', label: 'Lock the main parts with Liyana and Ganesh', time: 2, energy: 2, work: 4, late: 0, trust: { greer: 6, briar: 5, lennox: 3 },
+            outcome: 'The main parts lock neatly, with the rest lined up for tomorrow.',
+            reply: [line('briar', 'Main parts in, the rest tomorrow. Clean enough.')] },
+          { id: 'd1s5c', label: 'Mark what\'s wrong and go home', time: 0, energy: 0, work: 0, late: 0, trust: { lennox: -6, valen: -3 },
+            outcome: 'Numbers that don\'t balance sit red in the file overnight.',
+            reply: [line('lennox', 'Red numbers overnight. That\'s how a bad morning starts.')] }
         ] }
     ] },
     { slots: [
-      clockIn(2, 'valen', 'Valen', 'Rumours of merged finance teams buzz around the lobby turnstiles this morning. How do you clock in?', [
-        line('narrator', 'Day two. Rumours of merged finance teams buzz around the turnstiles as the lift queue drags.'),
-        line('valen', 'Morning. Reorg rumours are fine. Unchecked spreadsheets are not.'),
-        line('you', 'Everyone is talking. Nobody has checked the numbers.')
+      clockIn(2, 'valen', 'Vimala', 'Rumour says the finance teams are merging. Everyone\'s gossiping at the gate. How?', [
+        line('narrator', 'Day two. Merger rumours at the turnstile while the lift queue drags.'),
+        line('valen', 'Morning. Gossip I can ignore. Unchecked numbers, cannot.'),
+        line('you', 'Everyone\'s talking. Nobody has checked the numbers.')
       ], [
-        [line('narrator', 'You reach the floor before the queues peak and open the cost model before nine.')],
-        [line('you', 'The floor is chaos before nine. I will be five minutes.'),
-         line('valen', 'Noted. The rumour mill keeps without you for five minutes.')],
-        [line('narrator', 'You log on at 9:20. The shared sheets already show active cursors.')]
+        [line('narrator', 'You reach before the crowd and open the budget file before nine.')],
+        [line('you', 'Very chaotic here. Five minutes.'),
+         line('valen', 'Noted. The gossip can go on without you for five minutes.')],
+        [line('narrator', 'You log on at 9:20. People are already working in the file.')]
       ]),
       { id: 'd2s2', type: 'task', room: 'managerOffice', with: ['lennox', 'briar'],
-        title: 'Reorganisation cost model',
-        situation: 'Draft charts merging two ledger units circulate quietly. Lennox wants unit workload numbers checked first.',
+        title: 'Will the teams merge?',
+        situation: 'A secret chart merging two teams is going around. Mr Tan wants workload checked first.',
         scene: [
-          line('lennox', 'Merged-unit charts are circulating quietly. Workload numbers get checked first.'),
-          line('briar', 'I can run the model fast. Give me the assumptions.'),
-          line('you', 'Checked in private, or left to rumour.')
+          line('lennox', 'A merger chart is going around. Check the real workload first.'),
+          line('briar', 'I can run the numbers fast. Tell me what to assume.'),
+          line('you', 'Check it quietly, or let the rumour run.')
         ],
         choices: [
-          { id: 'd2s2a', label: 'Align headcount model privately with Lennox and Briar', time: 3, energy: 3, work: 5, late: 0, trust: { lennox: 8, briar: 6 },
-            outcome: 'Lennox trusts your discretion and signs off on the workload assumptions.',
-            reply: [line('lennox', 'Headcount model checked privately. The workload assumptions stand.')] },
-          { id: 'd2s2b', label: 'Check risk sensitivities with Briar', time: 2, energy: 2, work: 4, late: 0, trust: { briar: 5, lennox: 4 },
-            outcome: 'Briar stress-tests two shared-service ratios before noon.',
-            reply: [line('briar', 'Two shared-service ratios stress-tested. Both hold before noon.')] },
-          { id: 'd2s2c', label: 'Stay clear of reorg spreadsheets', time: 0, energy: 0, work: 0, late: 0, trust: { lennox: -3 },
-            outcome: 'Lennox builds the unit defence without your input.',
-            reply: [line('lennox', 'You stayed clear. I will build the unit defence without you.')] }
+          { id: 'd2s2a', label: 'Check quietly with Mr Tan and Ganesh', time: 3, energy: 3, work: 5, late: 0, trust: { lennox: 8, briar: 6 },
+            outcome: 'Mr Tan trusts you for keeping it quiet and agrees with the numbers.',
+            reply: [line('lennox', 'Checked quietly. The workload numbers hold.')] },
+          { id: 'd2s2b', label: 'Test the numbers with Ganesh', time: 2, energy: 2, work: 4, late: 0, trust: { briar: 5, lennox: 4 },
+            outcome: 'Ganesh tests two cost-sharing numbers before lunch.',
+            reply: [line('briar', 'Two numbers tested. Both okay before lunch.')] },
+          { id: 'd2s2c', label: 'Don\'t get involved', time: 0, energy: 0, work: 0, late: 0, trust: { lennox: -3 },
+            outcome: 'Mr Tan builds the team\'s defence without you.',
+            reply: [line('lennox', 'You kept out. I\'ll defend our team without you lah.')] }
         ] },
       { id: 'd2s3', type: 'meeting', room: 'meetingRoom', with: ['lennox', 'valen', 'harper', 'sloane'],
-        title: 'Unit transition briefing',
-        situation: 'Staff want straight answers on how regional ownership shifts during reorganisation.',
+        title: 'Calm the team down',
+        situation: 'Staff want to know who handles which branches if the merger happens.',
         scene: [
-          line('harper', 'Staff want straight answers on how regional ownership shifts. The rumours are getting messy.'),
-          line('sloane', 'Statutory adjustments do not pause for the reorg. Ownership lines matter.'),
-          line('lennox', 'We answer clearly, on time, or not at all.'),
-          line('you', 'A clean matrix, or let the rumours run.')
+          line('harper', 'People want to know who handles what. The rumours are getting messy.'),
+          line('sloane', 'Tax work doesn\'t pause for a merger. Who\'s in charge matters.'),
+          line('lennox', 'Answer clearly and on time, or don\'t bother.'),
+          line('you', 'A clear list, or let gossip win.')
         ],
         choices: [
-          { id: 'd2s3a', label: 'Share clear handover matrix on time', time: 2, energy: 2, work: 1, late: 0, trust: { valen: 5, harper: 6, sloane: 6 },
-            outcome: 'Harper and Sloane relax once ownership lines are spelled out.',
-            reply: [line('harper', 'Ownership lines spelled out. That settles half the corridor talk.')] },
-          { id: 'd2s3b', label: 'Join 10 minutes late with coverage notes', time: 1, energy: 1, work: 1, late: 10, trust: { harper: 4, sloane: 4 },
-            outcome: 'Your coverage notes calm concerns despite the late entrance.',
-            reply: [line('sloane', 'Coverage notes calm the room, even with the late start.')] },
+          { id: 'd2s3a', label: 'Share a clear handover list on time', time: 2, energy: 2, work: 1, late: 0, trust: { valen: 5, harper: 6, sloane: 6 },
+            outcome: 'Haziq and Pei Shan relax once they know who handles what.',
+            reply: [line('harper', 'Now we know who does what. Half the pantry talk settled.')] },
+          { id: 'd2s3b', label: 'Join 10 minutes late with notes', time: 1, energy: 1, work: 1, late: 10, trust: { harper: 4, sloane: 4 },
+            outcome: 'Your notes calm people down even though you\'re late.',
+            reply: [line('sloane', 'The notes calm everyone, even though you\'re late.')] },
           { id: 'd2s3c', label: 'Join 25 minutes late', time: 0, energy: 0, work: 0, late: 25, trust: { lennox: -4, valen: -4 },
-            outcome: 'Rumours filled the vacuum while your seat stayed empty.',
-            reply: [line('valen', 'Twenty-five minutes gone. Rumours filled the empty chair.')] }
+            outcome: 'Gossip filled the gap while your seat was empty.',
+            reply: [line('valen', 'Twenty-five minutes. Rumours took your chair.')] }
         ] },
       { id: 'd2s4', type: 'meeting', room: 'boardRoom', with: ['arden', 'lennox', 'tatum'],
-        title: 'Director reorg review',
-        situation: 'Arden reviews cross-unit consolidation proposals in the boardroom with Lennox and Tatum watching closely.',
+        title: 'The director\'s review',
+        situation: 'The director reviews the merger ideas while Mr Tan and Jia Wen watch closely.',
         scene: [
-          line('arden', 'I am reviewing the consolidation proposals myself. Cross-unit numbers, no theatre.'),
-          line('lennox', 'The unit slide is ready. I will hold the boundaries.'),
-          line('tatum', 'I have checked the optimistic assumptions. Some need pricing.'),
-          line('you', 'Pitch straight to Arden, or let Lennox carry the slide.')
+          line('arden', 'I\'m reviewing the merger myself. Real numbers, no drama.'),
+          line('lennox', 'Our team slide is ready. I\'ll protect our side.'),
+          line('tatum', 'Some numbers are too hopeful. Need to price the risk.'),
+          line('you', 'Pitch to the director yourself, or let Mr Tan present.')
         ],
         choices: [
-          { id: 'd2s4a', label: 'Pitch consolidation efficiencies directly to Arden', time: 2, energy: 2, work: 2, late: 0, trust: { arden: 7, tatum: 5 },
+          { id: 'd2s4a', label: 'Pitch straight to the director', time: 2, energy: 2, work: 2, late: 0, trust: { arden: 7, tatum: 5 },
             rule: { ifTrust: 'lennox', below: 55, then: { lennox: -8, arden: -4 },
-              note: 'Blindsided in the boardroom, Lennox challenges your unit numbers openly and Arden dislikes the friction.' },
-            outcome: 'You present cross-unit efficiency numbers straight to the top of the table.',
-            reply: [line('arden', 'Cross-unit efficiencies, straight to the table. That is the review I wanted.')] },
-          { id: 'd2s4b', label: 'Join 10 minutes late backing Lennox\'s unit slide', time: 1, energy: 1, work: 1, late: 10, trust: { lennox: 5, arden: 2 },
-            outcome: 'Your supporting figures reinforce Lennox cleanly once you join.',
-            reply: [line('lennox', 'Backup figures reinforce the unit slide. Clean join.')] },
+              note: 'Mr Tan didn\'t expect it, challenges your numbers in front of everyone, and the director hates the drama.' },
+            outcome: 'You show your savings numbers straight to the top.',
+            reply: [line('arden', 'Straight to me with the savings. That\'s the review I wanted.')] },
+          { id: 'd2s4b', label: 'Join 10 minutes late backing Mr Tan', time: 1, energy: 1, work: 1, late: 10, trust: { lennox: 5, arden: 2 },
+            outcome: 'Your numbers back up Mr Tan nicely once you join.',
+            reply: [line('lennox', 'Your numbers support my slide. Good entry.')] },
           { id: 'd2s4c', label: 'Join 25 minutes late', time: 0, energy: 0, work: 0, late: 25, trust: { arden: -5, lennox: -4 },
-            outcome: 'Arden closes the deck just as you step into the boardroom.',
-            reply: [line('arden', 'You arrived as the deck closed. Questions on your tabs go unanswered.')] }
+            outcome: 'The director closes the slides just as you walk in.',
+            reply: [line('arden', 'You arrived as we closed. Nobody answered for your part.')] }
         ] },
       { id: 'd2s5', type: 'task', room: 'openOffice', with: ['valen', 'tatum', 'sloane'],
-        title: 'Risk-adjusted reorg ledger',
-        situation: 'Tatum and Valen need downside tax and audit risks priced into tomorrow\'s board pack.',
+        title: 'What could go wrong?',
+        situation: 'Jia Wen and Vimala want tax and audit risks costed in tomorrow\'s board report.',
         scene: [
-          line('tatum', 'Tomorrow\'s board pack needs the downside cases priced. Tax and audit risk, both.'),
-          line('valen', 'Unpriced risk going upstairs is how units get merged without a word.'),
-          line('sloane', 'I can carry the tax side. Someone needs to drive the ledger.'),
-          line('you', 'Full pricing, baseline only, or leave it open.')
+          line('tatum', 'Tomorrow\'s board report needs the worst cases. Tax and audit, both.'),
+          line('valen', 'Send risks up without a price and teams get merged without a word.'),
+          line('sloane', 'I can do the tax part. Someone must handle the accounts.'),
+          line('you', 'Cost everything, the basics, or leave it.')
         ],
         choices: [
-          { id: 'd2s5a', label: 'Build full risk-adjusted ledger with Tatum and Sloane', time: 4, energy: 4, work: 7, late: 0, trust: { valen: 7, tatum: 8, sloane: 6 },
-            outcome: 'Every downside case carries documented audit backing.',
-            reply: [line('tatum', 'Every downside case documented. The audit backing holds.')] },
-          { id: 'd2s5b', label: 'Ship baseline cost map with Tatum', time: 2, energy: 2, work: 4, late: 0, trust: { tatum: 7, valen: 5 },
-            outcome: 'Tatum approves the core risk table for morning circulation.',
-            reply: [line('tatum', 'Baseline cost map ships. Core risk table is ready for circulation.')] },
-          { id: 'd2s5c', label: 'Hold risk model unpriced', time: 0, energy: 0, work: 0, late: 0, trust: { arden: -5, valen: -4 },
-            outcome: 'Tomorrow\'s draft pack goes forward missing downside figures.',
-            reply: [line('valen', 'Unpriced risk in tomorrow\'s pack. That is on the record.')] }
+          { id: 'd2s5a', label: 'Cost every risk with Jia Wen and Pei Shan', time: 4, energy: 4, work: 7, late: 0, trust: { valen: 7, tatum: 8, sloane: 6 },
+            outcome: 'Every worst case has proof behind it.',
+            reply: [line('tatum', 'Every worst case written with proof. Solid.')] },
+          { id: 'd2s5b', label: 'Send the basics with Jia Wen', time: 2, energy: 2, work: 4, late: 0, trust: { tatum: 7, valen: 5 },
+            outcome: 'Jia Wen approves the main risk table for tomorrow.',
+            reply: [line('tatum', 'Basic table sent. Main risks are covered.')] },
+          { id: 'd2s5c', label: 'Leave the risks out', time: 0, energy: 0, work: 0, late: 0, trust: { arden: -5, valen: -4 },
+            outcome: 'Tomorrow\'s report goes out with no worst-case numbers.',
+            reply: [line('valen', 'No risk numbers in tomorrow\'s report. That\'s on record.')] }
         ] }
     ] },
     { slots: [
-      clockIn(3, 'lennox', 'Lennox', 'Board pack binders stack up at print stations while rain slows morning traffic. How do you start?', [
-        line('narrator', 'Day three. Rain slows the street, and the print stations are stacking board binders.'),
-        line('lennox', 'Binders leave for the board today. I need the floor calm and the numbers straight.'),
+      clockIn(3, 'lennox', 'Mr Tan', 'Thick board reports are stacking at the printers and it\'s raining. How do you start?', [
+        line('narrator', 'Day three. Rainy, and the printers are running non-stop.'),
+        line('lennox', 'Reports go to the board today. Stay calm and get the numbers right.'),
         line('you', 'Rain outside, printers running. Same morning call.')
       ], [
-        [line('narrator', 'You reach the floor before the lift queues peak and open the final workbooks.')],
-        [line('you', 'Traffic is bad. I will be five minutes.'),
-         line('lennox', 'Noted. The binders keep until you arrive.')],
-        [line('narrator', 'You log on at 9:20. Three cursors are already moving in the shared sheets.')]
+        [line('narrator', 'You reach early and open the final files.')],
+        [line('you', 'Traffic jam. Five minutes.'),
+         line('lennox', 'Okay. The reports can wait till you arrive.')],
+        [line('narrator', 'You log on at 9:20. Three people are already in the shared file.')]
       ]),
       { id: 'd3s2', type: 'task', room: 'openOffice', with: ['valen', 'tatum', 'greer'],
-        title: 'Final footnote audit',
-        situation: 'Three restated schedules still lack Valen\'s audit stamp ahead of final binding.',
+        title: 'Last audit check',
+        situation: 'Three reports still don\'t have Vimala\'s stamp before printing.',
         scene: [
-          line('valen', 'Three restated schedules still lack my stamp. Bindings go out today. Nothing unsigned leaves.'),
-          line('tatum', 'I will check the risk lines. Someone needs to chase the footnotes.'),
-          line('greer', 'The master version is staged. I lock it when the stamp lands.'),
-          line('you', 'Footnotes cleared, tables tidied, or checks skipped.')
+          line('valen', 'Three reports with no stamp. They print today. No stamp, no go.'),
+          line('tatum', 'I\'ll check the risk lines. Someone needs to chase the proof.'),
+          line('greer', 'Final version is ready. I lock it once stamped.'),
+          line('you', 'Clear all, tidy the tables, or skip checking.')
         ],
         choices: [
-          { id: 'd3s2a', label: 'Clear every audit footnote with Valen, Tatum and Greer', time: 3, energy: 3, work: 5, late: 0, trust: { valen: 9, tatum: 7, greer: 5 },
-            outcome: 'Valen stamps all three schedules and Greer locks the master version.',
-            reply: [line('valen', 'All three schedules stamped. The audit side is closed.')] },
-          { id: 'd3s2b', label: 'Tidy slide tables with Greer and Tatum', time: 2, energy: 2, work: 3, late: 0, trust: { greer: 6, tatum: 5, valen: 3 },
-            outcome: 'Tables align cleanly across every appendix page.',
-            reply: [line('greer', 'Tables aligned across every appendix. Clean enough to bind.')] },
-          { id: 'd3s2c', label: 'Skip final footnote check', time: 0, energy: 0, work: 0, late: 0, trust: { valen: -5 },
-            outcome: 'Unverified footnotes roll straight toward executive print.',
-            reply: [line('valen', 'You skipped the check. Unverified footnotes go to print.')] }
+          { id: 'd3s2a', label: 'Get proof for every number together', time: 3, energy: 3, work: 5, late: 0, trust: { valen: 9, tatum: 7, greer: 5 },
+            outcome: 'Vimala stamps all three and Liyana locks the final version.',
+            reply: [line('valen', 'All three stamped. Audit side closed.')] },
+          { id: 'd3s2b', label: 'Just tidy the tables', time: 2, energy: 2, work: 3, late: 0, trust: { greer: 6, tatum: 5, valen: 3 },
+            outcome: 'Every table looks neat and straight.',
+            reply: [line('greer', 'Tables all neat. Good enough to print.')] },
+          { id: 'd3s2c', label: 'Skip the check', time: 0, energy: 0, work: 0, late: 0, trust: { valen: -5 },
+            outcome: 'Unchecked numbers go straight to the printer.',
+            reply: [line('valen', 'You skip it. Unchecked numbers go to print.')] }
         ] },
       { id: 'd3s3', type: 'meeting', room: 'meetingRoom', with: ['lennox', 'valen', 'harper'],
-        title: 'Unit sign-off stand-up',
-        situation: 'Lennox and Valen conduct final unit check before walking upstairs to the boardroom.',
+        title: 'Last team huddle',
+        situation: 'Mr Tan and Vimala do one last check before everyone goes up to the board room.',
         scene: [
-          line('lennox', 'Final unit check before we walk upstairs. Sign-off has to be one voice.'),
-          line('valen', 'Every footnote verified, every rounding line straight. Then we go.'),
-          line('harper', 'Regional tabs are merged. I just need the room to agree.'),
-          line('you', 'One voice upstairs, or twenty-five minutes of silence.')
+          line('lennox', 'Last check before we go up. We speak with one voice.'),
+          line('valen', 'Every number checked, every rounding correct. Then we go.'),
+          line('harper', 'Branch files combined. I just need everyone to agree.'),
+          line('you', 'One voice upstairs, or an awkward silence.')
         ],
         choices: [
-          { id: 'd3s3a', label: 'Confirm unit sign-off prepared on time', time: 2, energy: 2, work: 1, late: 0, trust: { lennox: 5, valen: 5, harper: 4 },
-            outcome: 'Unit leadership marches upstairs speaking with one voice.',
-            reply: [line('lennox', 'Sign-off prepared. We march upstairs as one unit.')] },
-          { id: 'd3s3b', label: 'Join 10 minutes late with final errata', time: 1, energy: 1, work: 1, late: 10, trust: { lennox: 2, valen: 2 },
-            outcome: 'Your errata sheet catches one last rounding drift.',
-            reply: [line('valen', 'Ten minutes late, but the errata caught the last drift.')] },
+          { id: 'd3s3a', label: 'Confirm on time, ready', time: 2, energy: 2, work: 1, late: 0, trust: { lennox: 5, valen: 5, harper: 4 },
+            outcome: 'The team walks upstairs with one clear story.',
+            reply: [line('lennox', 'All agreed. We go up as one team.')] },
+          { id: 'd3s3b', label: 'Join 10 minutes late with corrections', time: 1, energy: 1, work: 1, late: 10, trust: { lennox: 2, valen: 2 },
+            outcome: 'Your correction sheet catches one last rounding mistake.',
+            reply: [line('valen', 'Ten minutes late, but you caught the last mistake.')] },
           { id: 'd3s3c', label: 'Join 25 minutes late', time: 0, energy: 0, work: 0, late: 25, trust: { lennox: -4, valen: -5 },
-            outcome: 'Everyone already left for the boardroom without your sign-off.',
-            reply: [line('valen', 'You missed the stand-up. The unit left without your sign-off.')] }
+            outcome: 'Everyone already went up without you.',
+            reply: [line('valen', 'You missed the huddle. We went up without your part.')] }
         ] },
       { id: 'd3s4', type: 'meeting', room: 'boardRoom', with: ['arden', 'lennox', 'valen'],
-        title: 'Forecast defence session',
-        situation: 'Arden tests every unit forecast line by line in the boardroom.',
+        title: 'Defend the forecast',
+        situation: 'The director checks every team\'s forecast line by line. Gulp.',
         scene: [
-          line('arden', 'Line by line, I test every forecast. Bring crisp answers, not caveats.'),
-          line('lennox', 'The unit numbers are straight. I will hold the boundaries.'),
-          line('valen', 'Footnotes verified. Nothing contradicts the audit trail.'),
-          line('you', 'Defend from the first line, or join the closing debate.')
+          line('arden', 'I check line by line. Short answers, no "but".'),
+          line('lennox', 'Our numbers are straight. I\'ll protect our side.'),
+          line('valen', 'Proof checked. Nothing clashes.'),
+          line('you', 'Answer from the start, or join at the end.')
         ],
         choices: [
-          { id: 'd3s4a', label: 'Defend unit forecasts from the start', time: 2, energy: 2, work: 1, late: 0, trust: { arden: 6, lennox: 4, valen: 4 },
-            outcome: 'Your crisp answers satisfy all three tiers around the table.',
-            reply: [line('arden', 'Crisp answers, line by line. That is how the forecast defends itself.')] },
-          { id: 'd3s4b', label: 'Join 10 minutes late with backup schedules', time: 1, energy: 1, work: 1, late: 10, trust: { arden: 2, lennox: 2 },
-            outcome: 'Your backup tabs answer Arden\'s closing question cleanly.',
-            reply: [line('arden', 'The backup tabs answer the closing question. Late, but clean.')] },
+          { id: 'd3s4a', label: 'Answer from the start', time: 2, energy: 2, work: 1, late: 0, trust: { arden: 6, lennox: 4, valen: 4 },
+            outcome: 'Your clear answers satisfy all three bosses.',
+            reply: [line('arden', 'Clear answers, line by line. That\'s how to do it.')] },
+          { id: 'd3s4b', label: 'Join 10 minutes late with backup files', time: 1, energy: 1, work: 1, late: 10, trust: { arden: 2, lennox: 2 },
+            outcome: 'Your backup answers the director\'s last question nicely.',
+            reply: [line('arden', 'Your backup answered the last question. Late, but good.')] },
           { id: 'd3s4c', label: 'Join 25 minutes late', time: 0, energy: 0, work: 0, late: 25, trust: { arden: -6, lennox: -4 },
-            outcome: 'Lennox had to field questions on your tabs unassisted.',
-            reply: [line('lennox', 'Twenty-five minutes gone. I field the questions on your tabs alone.')] }
+            outcome: 'Mr Tan had to answer questions on your work alone.',
+            reply: [line('lennox', '25 minutes. I had to answer for your work alone.')] }
         ] },
       { id: 'd3s5', type: 'task', room: 'directorOffice', with: ['arden', 'lennox', 'valen'],
-        title: 'Board pack delivery',
-        situation: 'Final bound packs are due on Arden\'s desk before couriers leave for board members.',
+        title: 'Hand in the board report',
+        situation: 'The final report must reach the director before the courier collects it.',
         scene: [
-          line('arden', 'Bound packs are due on my desk before the couriers leave. Complete sections only.'),
-          line('lennox', 'Core schedules verified, through my office first. That is the order.'),
-          line('valen', 'Footnotes countersigned. Whatever is not verified stays out.'),
-          line('you', 'Hand it over directly, route it through Lennox, or miss the cutoff.')
+          line('arden', 'Bound reports on my desk before the courier. Completed parts only.'),
+          line('lennox', 'Main parts checked, through my office first. That\'s the order.'),
+          line('valen', 'All signed. Anything unproven stays out.'),
+          line('you', 'Give it direct, go through Mr Tan, or miss the courier.')
         ],
         choices: [
-          { id: 'd3s5a', label: 'Hand locked board pack directly to Arden', time: 4, energy: 4, work: 8, late: 0, trust: { arden: 8, lennox: 4 },
+          { id: 'd3s5a', label: 'Hand it straight to the director', time: 4, energy: 4, work: 8, late: 0, trust: { arden: 8, lennox: 4 },
             rule: { ifTrust: 'valen', below: 50, then: { arden: -7 },
-              note: 'Valen refuses to countersign an unverified footnote, forcing an awkward correction in Arden\'s office.' },
-            outcome: 'You place the complete bound forecast pack on Arden\'s desk.',
-            reply: [line('arden', 'Complete pack on my desk before the couriers. That is how it lands.')] },
-          { id: 'd3s5b', label: 'Submit verified core schedules through Lennox', time: 2, energy: 2, work: 5, late: 0, trust: { lennox: 5, valen: 5, arden: 3 },
-            outcome: 'Lennox and Valen co-sign the core pack cleanly before couriers depart.',
-            reply: [line('lennox', 'Core schedules co-signed and routed. Clean before departure.')] },
-          { id: 'd3s5c', label: 'Log unresolved lines and miss courier cutoff', time: 0, energy: 0, work: 0, late: 0, trust: { arden: -7, lennox: -5, valen: -4 },
-            outcome: 'Couriers depart without your section in the board binder.',
-            reply: [line('narrator', 'The couriers leave without your section. The binder closes unfinished.')] }
+              note: 'Vimala refuses to sign one unproven number, so you correct it awkwardly in the director\'s office.' },
+            outcome: 'You put the full report on the director\'s desk.',
+            reply: [line('arden', 'Complete report, before the courier. That\'s how it should be.')] },
+          { id: 'd3s5b', label: 'Submit the main parts through Mr Tan', time: 2, energy: 2, work: 5, late: 0, trust: { lennox: 5, valen: 5, arden: 3 },
+            outcome: 'Mr Tan and Vimala sign it off neatly before the courier.',
+            reply: [line('lennox', 'Signed and sent through. Out before the courier.')] },
+          { id: 'd3s5c', label: 'Miss the courier', time: 0, energy: 0, work: 0, late: 0, trust: { arden: -7, lennox: -5, valen: -4 },
+            outcome: 'The courier leaves without your part.',
+            reply: [line('narrator', 'The courier left without your part. The report is incomplete.')] }
         ] }
     ] }
   ]

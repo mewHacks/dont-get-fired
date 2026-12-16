@@ -58,13 +58,13 @@ const isUnlocked = (i) => i === 0 || (DEBUG && progress.unlockAll) || !!progress
 
 // Until a player names themselves they get a random fictional name, kept for this browser. A static
 // page cannot know who the visitor is, and the name must never match a colleague in any office.
-const NAMES = ['Alex', 'Jordan', 'Riley', 'Casey', 'Taylor', 'Morgan', 'Avery', 'Reese', 'Robin', 'Drew',
-  'Jamie', 'Charlie', 'Emerson', 'Finley', 'Harper', 'Parker', 'Rory', 'Sasha', 'Skyler'];
+const NAMES = ['Adam', 'Sarah', 'Irfan', 'Jia Hui', 'Arjun', 'Alya', 'Ryan', 'Thivya', 'Haikal', 'Chloe',
+  'Iman', 'Jason', 'Anis', 'Vikram', 'Yee Ling', 'Zara'];
 function defaultName() {
   try { const kept = localStorage.getItem('dgf-default-name'); if (kept) return kept; } catch { /* blocked: pick one per visit */ }
   const taken = new Set(LEVELS.flatMap((l) => l.cast.flatMap((p) => p.name.split(' '))));
   const free = NAMES.filter((n) => !taken.has(n));
-  const name = free[Math.floor(Math.random() * free.length)] || 'Alex';
+  const name = free[Math.floor(Math.random() * free.length)] || 'Adam';
   try { localStorage.setItem('dgf-default-name', name); } catch { /* fine for this visit */ }
   return name;
 }
@@ -338,7 +338,7 @@ function showMenu(step = 'title') {
     const returning = game.named || Object.keys(progress.cleared).length > 0;
     card = h('div', { class: 'menu-card hero' },
       h('h1', { class: 'logo' }, 'Dont', h('br'), 'Get', h('br'), 'Fired'),
-      h('p', { class: 'tagline' }, challenge ? `${challenge.by} scored ${challenge.score}. Can you beat it?` : 'Survive three days at a new job. Spend your time and energy well, keep people on your side, and do not get fired. Then watch an ant colony search plan a better week.'),
+      h('p', { class: 'tagline' }, challenge ? `${challenge.by} scored ${challenge.score}. Can you beat it?` : 'Survive three days at a new job. Spend your time and energy well, keep people on your side, and do not get fired. Then let our computer ants show you a better week.'),
       h('div', { class: 'menu-actions' },
         challenge ? pill('Accept the challenge', quickPlay, { big: true, icon: 'arrow' })
         : returning
@@ -776,24 +776,24 @@ function commit(i, k) {
 }
 
 const COLD = {
-  upfront: 'Noted. I would rather you had simply been here on time.',
-  team: 'Fine. I had hoped you could manage that one on your own.',
-  solo: 'It is done, then. You could have asked the rest of us.',
-  late: 'You are late. I do not take that lightly.',
-  skip: 'So it is not done. I expected better than that.',
+  upfront: 'Noted. Better if you just came on time lah.',
+  team: 'Okay... I thought you could handle that one yourself.',
+  solo: 'Done already? Could have asked us, you know.',
+  late: 'You are late. This one I don\'t close one eye.',
+  skip: 'So not done yet? I expected better.',
   prompt: 'Noted.'
 };
 const entryChoice = (i, k) => game.profile.slots[i].choices[k];
 const PHRASE = {
-  like: { prompt: 'punctual, prepared people', upfront: 'early heads-ups', solo: 'self-reliant work', team: 'working together' },
-  dislike: { late: 'lateness', skip: 'skipped work', solo: 'people going it alone', upfront: 'excuses sent ahead', team: 'being pulled into your work' }
+  like: { prompt: 'people who come on time', upfront: 'being told early', solo: 'people who settle it themselves', team: 'teamwork' },
+  dislike: { late: 'late people', skip: 'work left undone', solo: 'people who do it all alone', upfront: 'excuses sent early', team: 'being asked to help' }
 };
 const BLURB = {
-  'Lone Wolf': 'You did it yourself, every time.',
-  'Team Player': 'You pulled people in and shared the load.',
-  'Clockwork': 'You were on time and ready, day after day.',
-  'Straight Talker': 'You told people early when things slipped.',
-  'Corner-Cutter': 'You skipped or arrived late more often than not.'
+  'Lone Wolf': 'Everything also you do yourself.',
+  'Team Player': 'You got people in and shared the work.',
+  'Clockwork': 'On time and ready, every single day.',
+  'Straight Talker': 'Got problem, you told people early.',
+  'Corner-Cutter': 'Skip here, late there. Aiyo.'
 };
 
 function componentRows(day, d) {
@@ -855,7 +855,7 @@ function openShare(score, verdict, e) {
     onchange: (ev) => {
       const v = ev.target.value.trim();
       game.named = !!v;
-      game.name = v || 'Alex';
+      game.name = v || 'Adam';
       try { if (v) localStorage.setItem('dgf-player', JSON.stringify({ name: v, age: game.age })); else localStorage.removeItem('dgf-player'); } catch { /* storage blocked */ }
       refresh(); renderHud();
     } });
@@ -918,9 +918,9 @@ function showRecap(dayIndex) {
   renderHud(); updateNav();
   const tips = [];
   if (day.A < 70) tips.push('Lateness cost you: every minute late to work counts double.');
-  if (day.W < 70) tips.push('Delivery was under target. Bigger tasks need time and energy saved earlier in the day.');
+  if (day.W < 70) tips.push('Not enough work done. Save some time and energy for the big jobs.');
   if (day.C < 55) tips.push('Trust is low. Choices that involve a colleague or your boss raise it, and it carries into tomorrow.');
-  if (!tips.length) tips.push('A balanced day. Trust carries over; time, energy and lateness reset tomorrow.');
+  if (!tips.length) tips.push('Nice balanced day. Trust carries over; time and energy refill tomorrow.');
   setPanel(h('div', { class: 'card' },
     h('p', { class: 'eyebrow' }, `Day ${dayIndex + 1} review`),
     h('div', { class: 'row' }, h('span', { class: 'score-big' }, fmt(day.score)), h('span', { class: 'muted' }, 'today, out of 100')),

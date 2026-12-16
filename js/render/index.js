@@ -3,7 +3,7 @@ import { findPath } from './path.js';
 import { office, person, highlight } from './models.js';
 import { createView, release } from './view.js';
 
-const barks = ['Tea refill?', 'The fern grew!', 'Fresh paper!', 'Lunch soon?', 'Nice chart!'];
+const barks = ['Teh tarik, anyone?', 'Lunch where ah?', 'Aircond so cold!', 'Printer jam again.', 'Payday when?'];
 const pick = items => items[Math.floor(Math.random() * items.length)];
 const unknown = id => console.warn('Unknown office actor or room', id);
 

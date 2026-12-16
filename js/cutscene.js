@@ -10,9 +10,9 @@ const ease = (t, from, to) => { const x = clamp((t - from) / (to - from)); retur
 const mix = (a, b, k) => a + (b - a) * k;
 
 const SCRIPT = {
-  Fired: { length: 11, stamp: 'FIRED', sound: 'lose', lines: [[0, 'An envelope. On your desk.'], [2.6, 'So this is it.'], [4.4, 'Pack your things...'], [6.4, 'Everyone is looking.'], [8.8, 'Don\'t cry. Don\'t cry.']] },
-  Warning: { length: 9, stamp: 'WARNING', sound: 'bad', lines: [[0, '"Close the door. Sit down."'], [2.6, '"We need to talk about your week."'], [5, '"Consider this your warning."'], [7.2, 'Breathe. You still have a desk.']] },
-  Retained: { length: 9.5, stamp: 'YOU SURVIVED', sound: 'win', lines: [[0, 'Review day. Walk in...'], [2.2, 'Wait. Are they clapping?'], [5, '"Welcome to the team. For real."'], [7.6, 'You keep your job.']] }
+  Fired: { length: 11, stamp: 'FIRED', sound: 'lose', lines: [[0, 'A letter. On your desk.'], [2.6, 'Die lah. This is it.'], [4.4, 'Pack your things...'], [6.4, 'Everyone is looking.'], [8.8, 'Don\'t cry. Don\'t cry lah.']] },
+  Warning: { length: 9, stamp: 'WARNING', sound: 'bad', lines: [[0, '"Close the door. Sit down."'], [2.6, '"We need to talk about your week ah."'], [5, '"This one is your warning letter."'], [7.2, 'Breathe. At least still got job.']] },
+  Retained: { length: 9.5, stamp: 'YOU SURVIVED', sound: 'win', lines: [[0, 'Review day. Walk in...'], [2.2, 'Eh? Why they all clapping?'], [5, '"Confirmed! Welcome to the team."'], [7.6, 'Job safe. Tonight makan besar!']] }
 };
 
 function block(parent, color, x, y, z, w, ht, d, basic = false) {

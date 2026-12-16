@@ -6,7 +6,7 @@ const line = (who, text) => ({ who, text });
 // Same costs every morning; the story and the wording change per day.
 const clockIn = (day, situation, scene, options) => ({
   id: `d${day}s1`, type: 'clockIn', room: 'lobby', with: [],
-  title: 'Lobby clock-in',
+  title: 'Morning clock-in',
   situation,
   scene,
   choices: [
@@ -22,194 +22,194 @@ const clockIn = (day, situation, scene, options) => ({
 export default {
   id: 'level02',
   number: 2,
-  title: 'Two Queues',
-  summary: 'A support manager, two competing ticket queues and no meetings to hide behind.',
+  title: 'Angry Customers',
+  summary: 'One manager, two piles of customer complaints and no meetings to hide in.',
   budgets: { time: 6, energy: 5 },
   workTarget: { intern: 6, freshGraduate: 10, experienced: 11 },
   rooms: ['lobby', 'openOffice', 'managerOffice'],
   cast: [
-    { id: 'baylor', name: 'Baylor', kind: 'boss', title: 'Support Manager', startTrust: 55, home: 'managerOffice',
-      style: 'Tracks daily ticket closure totals and dislikes unverified shortcuts.' },
-    { id: 'devon', name: 'Devon', kind: 'colleague', title: 'Queue Responder', startTrust: 60, home: 'openOffice',
-      style: 'Moves fast through live customer chats and shares quick triage tricks.' },
-    { id: 'linden', name: 'Linden', kind: 'colleague', title: 'Macro Writer', startTrust: 40, home: 'openOffice',
-      style: 'Guards internal help articles carefully and distrusts hasty copy-paste fixes.' }
+    { id: 'baylor', name: 'Priya', kind: 'boss', title: 'Customer Service Manager', startTrust: 55, home: 'managerOffice',
+      style: 'Counts how many cases you close. Hates shortcuts nobody has checked.' },
+    { id: 'devon', name: 'Hafiz', kind: 'colleague', title: 'Chat Support', startTrust: 60, home: 'openOffice',
+      style: 'Very fast at live chats and happy to share tricks.' },
+    { id: 'linden', name: 'Mei Ling', kind: 'colleague', title: 'Reply Writer', startTrust: 40, home: 'openOffice',
+      style: 'Looks after the saved replies. Cannot stand careless copy-paste.' }
   ],
   days: [
     { slots: [
-      clockIn(1, 'A weekend billing glitch has filled the support board overnight. How do you arrive?', [
-        line('narrator', 'Your first morning here. It is 8:54 and a weekend billing glitch has filled the board overnight.'),
-        line('devon', 'The chat queue never sleeps. Refunds are already piling up on the board.'),
-        line('you', 'Red board before nine. The morning is not going to be gentle.')
+      clockIn(1, 'A billing bug charged people twice over the weekend. How do you arrive?', [
+        line('narrator', 'First morning. 8:54 and the complaint board is already full of double charges.'),
+        line('devon', 'Chats never stop one. Refund requests are piling up already.'),
+        line('you', 'Whole board red before nine. Today going to be tough.')
       ], [
-        { label: 'Arrive early',
-          outcome: 'You open the ticket dashboard before the phone lines light up.',
-          reply: [line('narrator', 'You open the ticket dashboard before the phone lines light up.')] },
-        { label: 'Notify Baylor of a 5-minute delay',
-          outcome: 'Baylor acknowledges your message and holds queue assignment for five minutes.',
-          reply: [line('you', 'The lift is slow. I will be with you in five.'),
-            line('baylor', 'Message received. I will hold your queue assignment.')] },
-        { label: 'Clock in 20 minutes late',
-          outcome: 'Unclaimed alerts are already flashing on your screen when you sit down.',
-          reply: [line('narrator', 'You sit down at 9:20 to alerts already flashing, and nobody was told.')] }
+        { label: 'Come in early',
+          outcome: 'You open the complaint system before the phones start ringing.',
+          reply: [line('narrator', 'You open the complaint system before the phones start ringing.')] },
+        { label: 'Message Priya: "5 minutes late"',
+          outcome: 'Priya holds your share of cases for five minutes.',
+          reply: [line('you', 'The lift very slow. I\'ll reach in five minutes.'),
+            line('baylor', 'Okay, got it. I\'ll hold your cases for you.')] },
+        { label: 'Reach 20 minutes late',
+          outcome: 'Urgent alerts are already blinking when you sit down.',
+          reply: [line('narrator', 'You sit down at 9:20 to blinking alerts. You didn\'t tell anyone.')] }
       ]),
       { id: 'd1s2', type: 'task', room: 'openOffice', with: ['devon', 'linden'],
-        title: 'Morning ticket surge',
-        situation: 'Refund requests are pouring in faster than standard replies can clear them. Who do you work with first?',
+        title: 'The morning rush',
+        situation: 'Refund requests are coming faster than anyone can reply. Who do you help first?',
         scene: [
-          line('devon', 'Refunds are pouring in. The live chats are the ones burning.'),
-          line('linden', 'Whatever we send, make it right. Wrong answers come back twice.'),
-          line('you', 'The board is red and the afternoon will not wait.')
+          line('devon', 'So many refunds. The live chats are the ones on fire.'),
+          line('linden', 'Whatever we send, make sure it\'s correct. Wrong answer, they come back twice.'),
+          line('you', 'Board is red and the afternoon won\'t wait.')
         ],
         choices: [
-          { id: 'd1s2a', label: 'Blitz live chats beside Devon', time: 3, energy: 2, work: 4, late: 0, trust: { devon: 10, baylor: 3 },
-            outcome: 'You and Devon burn down dozens of live chats before noon.',
-            reply: [line('devon', 'That is the whole wave. Good pace.'),
-              line('baylor', 'Dozens cleared before noon. That shows in the totals.')] },
-          { id: 'd1s2b', label: 'Draft verified reply templates with Linden', time: 2, energy: 1, work: 3, late: 0, trust: { linden: 15, baylor: 3 },
-            outcome: 'Linden approves two clean templates that prevent repeat replies.',
-            reply: [line('linden', 'These two templates are clean. They will stop the repeat replies.'),
-              line('baylor', 'Verified wording. That is what belongs on the board.')] },
-          { id: 'd1s2c', label: 'Skim the backlog without claiming tickets', time: 0, energy: 0, work: 0, late: 0, trust: { devon: -3 },
-            outcome: 'You read old threads while Devon absorbs the morning rush alone.',
-            reply: [line('devon', 'Fine. I have the chats.'),
-              line('narrator', 'Devon takes the rush alone while you skim old threads.')] }
+          { id: 'd1s2a', label: 'Attack the live chats with Hafiz', time: 3, energy: 2, work: 4, late: 0, trust: { devon: 10, baylor: 3 },
+            outcome: 'You and Hafiz clear dozens of chats before lunch.',
+            reply: [line('devon', 'Whole wave cleared! Steady lah.'),
+              line('baylor', 'So many closed before noon. The numbers look good.')] },
+          { id: 'd1s2b', label: 'Write proper replies with Mei Ling', time: 2, energy: 1, work: 3, late: 0, trust: { linden: 15, baylor: 3 },
+            outcome: 'Mei Ling approves two good replies that stop people asking again.',
+            reply: [line('linden', 'These two replies are solid. No more repeat questions.'),
+              line('baylor', 'Correct wording. That\'s what I want going out.')] },
+          { id: 'd1s2c', label: 'Just scroll the old cases', time: 0, energy: 0, work: 0, late: 0, trust: { devon: -3 },
+            outcome: 'You read old cases while Hafiz handles the whole rush alone.',
+            reply: [line('devon', 'Fine lah. I handle the chats.'),
+              line('narrator', 'Hafiz faces the rush alone while you scroll.')] }
         ] },
       { id: 'd1s3', type: 'task', room: 'managerOffice', with: ['baylor'],
-        title: 'Afternoon refund batch',
-        situation: 'Baylor needs the priority refund queue closed before finance locks the daily run.',
+        title: 'Refunds before 5pm',
+        situation: 'Priya needs the urgent refunds done before the bank cut-off.',
         scene: [
-          line('baylor', 'Finance locks the daily run at five. The priority refunds must close before that.'),
-          line('you', 'If we miss the lock, the batch sits in pending all night.')
+          line('baylor', 'The bank cuts off at five. All urgent refunds must go before that.'),
+          line('you', 'If we miss it, customers wait one more day.')
         ],
         choices: [
-          { id: 'd1s3a', label: 'Close the full priority batch', time: 4, energy: 4, work: 8, late: 0, trust: { baylor: 9 },
-            outcome: 'Every priority refund makes the cutoff and Baylor posts clean numbers.',
-            reply: [line('baylor', 'All of it closed before the lock. Clean numbers.')] },
-          { id: 'd1s3b', label: 'Close top accounts and hand over notes', time: 2, energy: 2, work: 4, late: 0, trust: { baylor: 7, devon: 7 },
-            outcome: 'Top accounts clear on time and Devon picks up your tidy notes.',
-            reply: [line('baylor', 'Top accounts are through. Devon, the notes are yours.'),
-              line('devon', 'Thanks. I will pick them up.')] },
-          { id: 'd1s3c', label: 'Leave open refunds for the night queue', time: 0, energy: 0, work: 0, late: 0, trust: { baylor: -6 },
-            outcome: 'Finance locks the run with your batch still sitting in pending.',
-            reply: [line('narrator', 'Finance locks the run with your batch still sitting in pending.'),
-              line('baylor', 'It stays open tonight. That goes on my board.')] }
+          { id: 'd1s3a', label: 'Finish every urgent refund', time: 4, energy: 4, work: 8, late: 0, trust: { baylor: 9 },
+            outcome: 'All refunds go through in time. Priya is very happy.',
+            reply: [line('baylor', 'All done before cut-off. Beautiful.')] },
+          { id: 'd1s3b', label: 'Do the big ones, pass the rest', time: 2, energy: 2, work: 4, late: 0, trust: { baylor: 7, devon: 7 },
+            outcome: 'The big refunds go on time and Hafiz takes over using your neat notes.',
+            reply: [line('baylor', 'The big ones are done. Hafiz, my notes are for you.'),
+              line('devon', 'Thanks, I\'ll take it from here.')] },
+          { id: 'd1s3c', label: 'Leave them for night shift', time: 0, energy: 0, work: 0, late: 0, trust: { baylor: -6 },
+            outcome: 'The bank closes and your refunds are still stuck.',
+            reply: [line('narrator', 'The bank closes and your refunds are still stuck.'),
+              line('baylor', 'Still open tonight? That one goes on my record also.')] }
         ] }
     ] },
     { slots: [
-      clockIn(2, 'Repeat complaints are bouncing back into the inbox as lifts fill up downstairs. How do you clock in?', [
-        line('narrator', 'It is 8:58. The lift crawls and repeat complaints bounce back into the inbox overnight.'),
-        line('you', 'Same glitch, second morning. The queue is not shrinking.')
+      clockIn(2, 'Same customers complaining again, and the lifts are full. How do you clock in?', [
+        line('narrator', '8:58. The lift is crawling and the same complaints are back in the inbox.'),
+        line('you', 'Same bug, day two. The queue is not getting shorter.')
       ], [
-        { label: 'Arrive early',
-          outcome: 'You open the ticket dashboard before the phone lines light up.',
-          reply: [line('narrator', 'You are at the dashboard before the phones start ringing.')] },
-        { label: 'Notify Baylor of a 5-minute delay',
-          outcome: 'Baylor acknowledges your message and holds queue assignment for five minutes.',
-          reply: [line('you', 'The lift is slow. Five minutes, no more.'),
-            line('baylor', 'Fine. I will hold the assignment.')] },
-        { label: 'Clock in 20 minutes late',
-          outcome: 'Unclaimed alerts are already flashing on your screen when you sit down.',
-          reply: [line('narrator', 'You sit down at 9:20 to alerts already piling up, with no warning sent.')] }
+        { label: 'Come in early',
+          outcome: 'You open the complaint system before the phones start ringing.',
+          reply: [line('narrator', 'You\'re at your screen before the phones even ring.')] },
+        { label: 'Message Priya: "5 minutes late"',
+          outcome: 'Priya holds your share of cases for five minutes.',
+          reply: [line('you', 'Lift slow again. Five minutes only.'),
+            line('baylor', 'Okay. I\'ll hold for you.')] },
+        { label: 'Reach 20 minutes late',
+          outcome: 'Urgent alerts are already blinking when you sit down.',
+          reply: [line('narrator', 'You sit down at 9:20, alerts piling up, no warning given.')] }
       ]),
       { id: 'd2s2', type: 'task', room: 'openOffice', with: ['linden'],
-        title: 'Knowledge base rewrite',
-        situation: 'Outdated help macros are giving customers obsolete billing steps. Linden asks for a careful pass.',
+        title: 'The outdated replies',
+        situation: 'The saved replies still give the old payment steps. Mei Ling asks for a careful fix.',
         scene: [
-          line('linden', 'The help macros still show the old billing steps. Customers are getting burned by them.'),
-          line('you', 'How careful can we be before the agents lean on them again?')
+          line('linden', 'The saved replies still show the old steps. Customers are kena because of it.'),
+          line('you', 'How carefully should we check before people use them again?')
         ],
         choices: [
-          { id: 'd2s2a', label: 'Audit and rewrite the full macro set', time: 3, energy: 2, work: 5, late: 0, trust: { linden: 14, baylor: 4 },
-            outcome: 'Linden signs off on the refreshed guide and bounce rates drop at once.',
-            reply: [line('linden', 'Every macro checked. This guide will hold.'),
-              line('baylor', 'Bounce rate is already down. Good.')] },
-          { id: 'd2s2b', label: 'Patch the top two broken macros', time: 2, energy: 1, work: 3, late: 0, trust: { linden: 9 },
-            outcome: 'The worst errors stop repeating and Linden appreciates the quick check.',
-            reply: [line('linden', 'The worst two are fixed. The repeat errors should stop.')] },
-          { id: 'd2s2c', label: 'Bookmark broken articles for later', time: 0, energy: 0, work: 0, late: 0, trust: { linden: -4 },
-            outcome: 'Agents keep sending stale instructions all morning.',
-            reply: [line('linden', 'Bookmarked, then. The agents keep sending stale steps.')] }
+          { id: 'd2s2a', label: 'Check and rewrite all of them', time: 3, energy: 2, work: 5, late: 0, trust: { linden: 14, baylor: 4 },
+            outcome: 'Mei Ling approves the new guide and repeat cases drop straight away.',
+            reply: [line('linden', 'Every reply checked. This one can last.'),
+              line('baylor', 'Fewer customers coming back already. Good.')] },
+          { id: 'd2s2b', label: 'Fix the two worst ones', time: 2, energy: 1, work: 3, late: 0, trust: { linden: 9 },
+            outcome: 'The worst mistakes stop. Mei Ling appreciates the quick check.',
+            reply: [line('linden', 'The two worst are fixed. Those complaints should stop.')] },
+          { id: 'd2s2c', label: 'Save them to fix later', time: 0, energy: 0, work: 0, late: 0, trust: { linden: -4 },
+            outcome: 'Everyone keeps sending the old, wrong steps all morning.',
+            reply: [line('linden', 'Saved for later, is it? Meanwhile people are still sending wrong steps.')] }
         ] },
       { id: 'd2s3', type: 'task', room: 'openOffice', with: ['devon', 'baylor'],
-        title: 'Rebound queue sweep',
-        situation: 'Customers who got bad instructions yesterday are replying angrily this afternoon.',
+        title: 'The angry comebacks',
+        situation: 'Customers who got wrong steps yesterday are now very angry.',
         scene: [
-          line('baylor', 'Customers who got bad instructions yesterday are replying angrily. This queue settles today.'),
-          line('devon', 'I have calm phrasing that defuses most of them.'),
-          line('you', 'The red flags are already climbing on the wall monitor.')
+          line('baylor', 'The ones who got wrong steps are back, and angry. We settle it today.'),
+          line('devon', 'I know some calm words that usually cool them down.'),
+          line('you', 'The warning lights on the wall screen are going up.')
         ],
         choices: [
-          { id: 'd2s3a', label: 'Resolve the entire rebound queue', time: 4, energy: 4, work: 8, late: 0, trust: { baylor: 9 },
-            outcome: 'You calm every reopened thread and Baylor clears the warning flag.',
-            reply: [line('baylor', 'Every thread calm, warning flag cleared. That is the day done.')] },
-          { id: 'd2s3b', label: 'Pair with Devon on urgent threads', time: 2, energy: 2, work: 4, late: 0, trust: { devon: 11, baylor: 6 },
-            outcome: 'Devon shares calm phrasing and the sharpest complaints settle down.',
-            reply: [line('devon', 'See? Calm phrasing. The sharp ones settle fast.'),
-              line('baylor', 'Urgent threads handled. Good.')] },
-          { id: 'd2s3c', label: 'Defer reopened threads to tomorrow', time: 0, energy: 0, work: 0, late: 0, trust: { baylor: -6 },
-            outcome: 'Unanswered follow-ups turn red on Baylor\'s wall monitor.',
-            reply: [line('baylor', 'Deferred. The follow-ups sit red on my monitor.')] }
+          { id: 'd2s3a', label: 'Settle every angry case', time: 4, energy: 4, work: 8, late: 0, trust: { baylor: 9 },
+            outcome: 'You calm every customer and Priya removes the warning.',
+            reply: [line('baylor', 'Everyone calm, warning gone. Okay, today is settled.')] },
+          { id: 'd2s3b', label: 'Handle the worst ones with Hafiz', time: 2, energy: 2, work: 4, late: 0, trust: { devon: 11, baylor: 6 },
+            outcome: 'Hafiz shares what to say and the angriest ones cool down.',
+            reply: [line('devon', 'See? Say sorry nicely first. The fierce ones also cool down.'),
+              line('baylor', 'Urgent ones handled. Good.')] },
+          { id: 'd2s3c', label: 'Reply them tomorrow', time: 0, energy: 0, work: 0, late: 0, trust: { baylor: -6 },
+            outcome: 'Unanswered customers turn red on Priya\'s screen.',
+            reply: [line('baylor', 'Tomorrow? They\'re all red on my screen now.')] }
         ] }
     ] },
     { slots: [
-      clockIn(3, 'Weekly queue close day begins with steady rain slowing commuters at the door. How do you start?', [
-        line('narrator', 'Rain slows the door at 8:57. Today is the weekly queue close, and open tickets get tagged.'),
-        line('you', 'Close day. Whatever is left open rolls into next week.')
+      clockIn(3, 'Last day of the week and it\'s raining. All cases get counted today. How do you start?', [
+        line('narrator', '8:57, everyone\'s stuck in the rain. Today is weekly closing for all open cases.'),
+        line('you', 'Closing day. Whatever is still open drags into next week.')
       ], [
-        { label: 'Arrive early',
-          outcome: 'You open the ticket dashboard before the phone lines light up.',
-          reply: [line('narrator', 'You open the dashboard before the phone lines light up.')] },
-        { label: 'Notify Baylor of a 5-minute delay',
-          outcome: 'Baylor acknowledges your message and holds queue assignment for five minutes.',
-          reply: [line('you', 'The rain is holding me. Five minutes.'),
-            line('baylor', 'Received. I will hold the queue.')] },
-        { label: 'Clock in 20 minutes late',
-          outcome: 'Unclaimed alerts are already flashing on your screen when you sit down.',
-          reply: [line('narrator', 'You clock in at 9:20 to unclaimed alerts already flashing.')] }
+        { label: 'Come in early',
+          outcome: 'You open the complaint system before the phones start ringing.',
+          reply: [line('narrator', 'You open the system before the phones start ringing.')] },
+        { label: 'Message Priya: "Rain, 5 minutes late"',
+          outcome: 'Priya holds your share of cases for five minutes.',
+          reply: [line('you', 'Stuck in the rain. Five minutes.'),
+            line('baylor', 'Okay. I\'ll hold your queue.')] },
+        { label: 'Reach 20 minutes late',
+          outcome: 'Urgent alerts are already blinking when you sit down.',
+          reply: [line('narrator', 'You clock in at 9:20 with alerts already blinking.')] }
       ]),
       { id: 'd3s2', type: 'task', room: 'openOffice', with: ['devon', 'linden'],
-        title: 'Aged VIP triage',
-        situation: 'Twelve aged VIP tickets need root-cause tags before final closure. How do you prep them?',
+        title: 'The VIP customers',
+        situation: 'Twelve VIP customers have waited too long. Each case needs a reason written down.',
         scene: [
-          line('devon', 'Twelve aged VIP tickets. They need root-cause tags before final closure.'),
-          line('linden', 'Tag them right, not fast. VIPs notice sloppy answers.'),
-          line('you', 'Twelve tickets, one morning. How do we split it?')
+          line('devon', 'Twelve VIPs, waited very long. Write what went wrong before we close them.'),
+          line('linden', 'Do it properly, don\'t rush. VIPs can smell a lazy answer.'),
+          line('you', 'Twelve cases, one morning. How to split?')
         ],
         choices: [
-          { id: 'd3s2a', label: 'Verify root causes with Linden', time: 3, energy: 2, work: 5, late: 0, trust: { linden: 12, baylor: 4 },
-            outcome: 'Each VIP ticket gets a verified root cause that holds up under review.',
-            reply: [line('linden', 'Each root cause checked. These tags will hold under review.'),
-              line('baylor', 'Verified work. That is what I want.')] },
-          { id: 'd3s2b', label: 'Fast-tag VIP threads with Devon', time: 2, energy: 1, work: 3, late: 0, trust: { devon: 9 },
-            outcome: 'Devon helps you sort all twelve tickets into clear action buckets.',
-            reply: [line('devon', 'Twelve tickets sorted into buckets. Fast and clear.')] },
-          { id: 'd3s2c', label: 'Mute queue alerts until afternoon', time: 0, energy: 0, work: 0, late: 0, trust: { baylor: -4 },
-            outcome: 'The VIP counter ticks upward untouched through lunch.',
-            reply: [line('narrator', 'The VIP counter ticks upward untouched through lunch.'),
-              line('baylor', 'Muted alerts, open tickets. That is on today\'s close.')] }
+          { id: 'd3s2a', label: 'Check the reasons with Mei Ling', time: 3, energy: 2, work: 5, late: 0, trust: { linden: 12, baylor: 4 },
+            outcome: 'Every VIP case gets a proper, checked reason.',
+            reply: [line('linden', 'All checked. Nobody can argue with these.'),
+              line('baylor', 'Proper work. That\'s what I like.')] },
+          { id: 'd3s2b', label: 'Sort them quickly with Hafiz', time: 2, energy: 1, work: 3, late: 0, trust: { devon: 9 },
+            outcome: 'Hafiz helps you group all twelve so they\'re easy to handle.',
+            reply: [line('devon', 'Twelve cases sorted into groups. Fast and clear.')] },
+          { id: 'd3s2c', label: 'Mute the alerts until afternoon', time: 0, energy: 0, work: 0, late: 0, trust: { baylor: -4 },
+            outcome: 'The VIP count keeps climbing while you\'re not looking.',
+            reply: [line('narrator', 'The VIP count keeps climbing while you\'re not looking.'),
+              line('baylor', 'You muted it? Those are due today.')] }
         ] },
       { id: 'd3s3', type: 'task', room: 'managerOffice', with: ['baylor', 'linden'],
-        title: 'Weekly VIP closure',
-        situation: 'Baylor wants the aged VIP queue cleared before the weekly support summary goes out.',
+        title: 'Weekly VIP closing',
+        situation: 'Priya wants all the old VIP cases done before the weekly report goes out.',
         scene: [
-          line('baylor', 'The weekly summary goes out at four. The aged VIP queue must clear before it.'),
-          line('linden', 'No hasty copy this time. The summary gets read outside this room.'),
-          line('you', 'Four o\'clock. The queue is still open.')
+          line('baylor', 'Report goes out at four. VIP cases must be cleared before that.'),
+          line('linden', 'No lazy copy-paste. The big bosses read this report.'),
+          line('you', 'Four o\'clock. Cases still open.')
         ],
         choices: [
-          { id: 'd3s3a', label: 'Deliver a full custom-resolved VIP ledger', time: 4, energy: 4, work: 8, late: 0, trust: { baylor: 10 },
-            outcome: 'Every VIP account receives a tailored fix and Baylor commends your thoroughness.',
-            reply: [line('baylor', 'Every account tailored and closed. The summary is clean.')] },
-          { id: 'd3s3b', label: 'Pitch a fast macro-based closure summary', time: 2, energy: 2, work: 5, late: 0, trust: { baylor: 8, linden: 4 },
+          { id: 'd3s3a', label: 'Give every VIP a proper answer', time: 4, energy: 4, work: 8, late: 0, trust: { baylor: 10 },
+            outcome: 'Every VIP gets their own fix. Priya praises your effort.',
+            reply: [line('baylor', 'Every case settled properly. The report looks clean.')] },
+          { id: 'd3s3b', label: 'Close them with copy-paste replies', time: 2, energy: 2, work: 5, late: 0, trust: { baylor: 8, linden: 4 },
             rule: { ifTrust: 'linden', below: 50, then: { baylor: -5 },
-              note: 'Linden spots unverified macro shortcuts in your summary and flags them to Baylor.' },
-            outcome: 'You close the VIP list quickly using condensed macro responses.',
-            reply: [line('baylor', 'Closed fast. The macros carried the weight.'),
-              line('you', 'Condensed replies. The list is clear.')] },
-          { id: 'd3s3c', label: 'Roll open VIP tickets into next week', time: 0, energy: 0, work: 0, late: 0, trust: { baylor: -7 },
-            outcome: 'Carry-over VIP tickets blemish Baylor\'s weekly closure report.',
-            reply: [line('baylor', 'They roll into next week. The report carries the blemish.')] }
+              note: 'Mei Ling spots replies nobody checked and tells Priya.' },
+            outcome: 'You close the VIP list fast using short saved replies.',
+            reply: [line('baylor', 'Closed very fast, all thanks to copy-paste.'),
+              line('you', 'Short replies, but the list is clear.')] },
+          { id: 'd3s3c', label: 'Push them to next week', time: 0, energy: 0, work: 0, late: 0, trust: { baylor: -7 },
+            outcome: 'The leftover VIP cases spoil Priya\'s weekly report.',
+            reply: [line('baylor', 'Next week? My report looks bad because of this.')] }
         ] }
     ] }
   ]

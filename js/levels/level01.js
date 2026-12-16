@@ -6,7 +6,7 @@ const line = (who, text) => ({ who, text });
 // Same costs every morning; the story and the wording change per day.
 const clockIn = (day, situation, scene, options) => ({
   id: `d${day}s1`, type: 'clockIn', room: 'lobby', with: [],
-  title: 'Lobby clock-in',
+  title: 'Morning clock-in',
   situation, scene,
   choices: [
     { id: `d${day}s1a`, label: options[0].label, time: 1, energy: 1, work: 0, late: 0, trust: {},
@@ -21,136 +21,136 @@ const clockIn = (day, situation, scene, options) => ({
 export default {
   id: 'level01',
   number: 1,
-  title: 'First Desk',
-  summary: 'One floor lead, one deskmate and one big task after clock-in.',
+  title: 'First Day',
+  summary: 'One boss, one friendly desk neighbour and one big job every morning.',
   budgets: { time: 4, energy: 4 },
   workTarget: { intern: 4, freshGraduate: 5, experienced: 7 },
   rooms: ['lobby', 'openOffice'],
   cast: [
-    { id: 'rowan', name: 'Rowan', kind: 'boss', title: 'Intake Lead', startTrust: 55, home: 'openOffice',
-      style: 'Checks the afternoon tray at closing time and appreciates early notice when transit runs slow.' },
-    { id: 'kiran', name: 'Kiran', kind: 'colleague', title: 'Records Clerk', startTrust: 50, home: 'openOffice',
-      style: 'Knows every folder shortcut in the cabinet and warms up fast when asked to pair.' }
+    { id: 'rowan', name: 'Farah', kind: 'boss', title: 'Team Lead', startTrust: 55, home: 'openOffice',
+      style: 'Checks your work at 5pm. Likes it when you say early that you\'re running late.' },
+    { id: 'kiran', name: 'Wei Jie', kind: 'colleague', title: 'Admin Clerk', startTrust: 50, home: 'openOffice',
+      style: 'Knows every shortcut in the filing cabinet. Very happy if you ask for help.' }
   ],
   days: [
     { slots: [
-      clockIn(1, 'It is your first morning and the badge desk queue stretches across the lobby. How do you get upstairs?', [
-        line('narrator', 'Your first morning. It is 8:52 and the badge desk queue runs the length of the lobby.'),
-        line('rowan', 'Morning. I am Rowan, I run intake. Your badge is at the front desk. We start at nine.'),
-        line('you', 'Nine. With that queue, the lift is not going to make it.')
+      clockIn(1, 'First day and the queue for visitor passes is damn long. How do you get upstairs?', [
+        line('narrator', 'First day. 8:52am and the queue at the lobby counter goes all the way to the door.'),
+        line('rowan', 'Morning! I\'m Farah, your team lead. Get your pass at the counter. We start at nine.'),
+        line('you', 'Nine? With this queue the lift confirm cannot make it.')
       ], [
-        { label: 'Take the stairs ahead of the queue',
-          outcome: 'You beat the rush up the stairs and claim a clean first morning.',
-          reply: [line('narrator', 'Four flights. You reach your desk at 8:59, out of breath and on time.')] },
-        { label: 'Message Rowan about a five-minute delay',
-          outcome: 'Rowan gives a quick nod and holds the morning tray for you.',
-          reply: [line('you', 'Badge queue is slow. I will be about five minutes.'),
-            line('rowan', 'Thanks for saying so. The tray will keep until you are up.')] },
-        { label: 'Join the badge queue twenty minutes late',
-          outcome: 'You slip past reception after the bell while the reader logs the gap.',
-          reply: [line('narrator', 'You wait your turn. The reader stamps 9:20 and nobody upstairs was told.')] }
+        { label: 'Take the stairs, skip the queue',
+          outcome: 'You beat the crowd up the stairs. Nice clean start.',
+          reply: [line('narrator', 'Four floors. You reach your desk at 8:59, panting but on time.')] },
+        { label: 'WhatsApp Farah: "5 minutes late"',
+          outcome: 'Farah sends a thumbs-up and keeps your morning work for you.',
+          reply: [line('you', 'Hi Farah, the queue here is very long. I\'ll be about five minutes late.'),
+            line('rowan', 'Okay, thanks for telling me. Your work will wait.')] },
+        { label: 'Just queue, reach 20 minutes late',
+          outcome: 'You sneak past the counter late. The door scanner records it.',
+          reply: [line('narrator', 'You queue and queue. Scanner says 9:20. Nobody upstairs knows where you were.')] }
       ]),
       { id: 'd1s2', type: 'task', room: 'openOffice', with: ['rowan', 'kiran'],
-        title: 'Onboarding intake tray',
-        situation: 'A tall stack of unlogged forms sits beside your monitor while your login finishes loading. How do you handle the tray?',
+        title: 'Your first pile of forms',
+        situation: 'A tall pile of forms is sitting on your desk. Your computer is still loading. What now?',
         scene: [
-          line('rowan', 'This is the intake tray. Every form in it gets logged before I check it at five.'),
-          line('kiran', 'I am Kiran, next desk. The cabinet has shortcuts, if you want a hand with it.'),
-          line('you', 'That is a tall stack for a first day.')
+          line('rowan', 'These forms all need to be keyed in. I\'ll check at five.'),
+          line('kiran', 'Hi, I\'m Wei Jie, next desk. The cabinet got shortcuts. Want me to show you?'),
+          line('you', 'Wah, first day already this much?')
         ],
         choices: [
-          { id: 'd1s2a', label: 'Clear the entire tray solo', time: 4, energy: 3, work: 6, late: 0, trust: { rowan: 11, kiran: 4 },
-            outcome: 'Every form is stamped before dusk, and Rowan marks your first day as productive.',
-            reply: [line('narrator', 'You keep your head down until the tray is empty. It takes the whole day.'),
-              line('rowan', 'All of it, on day one. That goes in my notes.')] },
-          { id: 'd1s2b', label: 'Pair with Kiran on priority forms', time: 2, energy: 2, work: 4, late: 0, trust: { kiran: 17, rowan: 9 },
-            outcome: 'Kiran shows you three cabinet shortcuts and you clear the urgent half cleanly.',
-            reply: [line('kiran', 'Red tabs first, they are the urgent ones. See? Half the walking.'),
-              line('rowan', 'The urgent half is done, and done right. Good.')] },
-          { id: 'd1s2c', label: 'Read the binder and leave the tray', time: 0, energy: 0, work: 0, late: 0, trust: { rowan: -6 },
-            outcome: 'You memorise the folder codes, while the untouched stack grows taller.',
-            reply: [line('narrator', 'You learn the folder codes by heart. The stack does not get any shorter.'),
-              line('rowan', 'The tray is exactly where I left it this morning.')] }
+          { id: 'd1s2a', label: 'Finish the whole pile yourself', time: 4, energy: 3, work: 6, late: 0, trust: { rowan: 11, kiran: 4 },
+            outcome: 'Every form done before home time. Farah is impressed.',
+            reply: [line('narrator', 'Head down, no lunch gossip. You finish the pile, but it takes the whole day.'),
+              line('rowan', 'All of it, on day one? Not bad. I\'m writing that down.')] },
+          { id: 'd1s2b', label: 'Do the urgent ones with Wei Jie', time: 2, energy: 2, work: 4, late: 0, trust: { kiran: 17, rowan: 9 },
+            outcome: 'Wei Jie shows you three shortcuts and you clear the urgent half properly.',
+            reply: [line('kiran', 'Red tags first, those are urgent. See? Save half the walking.'),
+              line('rowan', 'Urgent ones done, and done properly. Good.')] },
+          { id: 'd1s2c', label: 'Read the manual, leave the pile', time: 0, energy: 0, work: 0, late: 0, trust: { rowan: -6 },
+            outcome: 'You learn the filing codes. The pile just sits there.',
+            reply: [line('narrator', 'You memorise the codes. The pile doesn\'t get any smaller.'),
+              line('rowan', 'The forms are exactly where I left them this morning.')] }
         ] }
     ] },
     { slots: [
-      clockIn(2, 'Courier vans block the front kerb and the lift lobby is packed. How do you start day two?', [
-        line('narrator', 'Day two. Courier vans block the kerb and the lift lobby is packed to the doors.'),
-        line('kiran', 'Back stairs are behind the post room, if you do not mind the climb.'),
-        line('you', 'And today there is a crate that has to leave with the courier.')
+      clockIn(2, 'Delivery vans are blocking the entrance and the lift lobby is packed. Day two, how?', [
+        line('narrator', 'Day two. Vans block the entrance and the lift lobby is full like Raya sale.'),
+        line('kiran', 'Got back stairs behind the mail room, if you don\'t mind climbing.'),
+        line('you', 'And today there\'s a box of files the courier must collect.')
       ], [
-        { label: 'Squeeze up the back stairs',
-          outcome: 'You dodge the kerb vans and reach your desk before the lift queue moves.',
-          reply: [line('narrator', 'Past the post room and up. You are at your desk before the lift queue has moved.')] },
-        { label: 'Text Rowan about the five-minute lift queue',
-          outcome: 'Rowan replies with a quick nod and keeps your morning slot clear.',
-          reply: [line('you', 'Lift queue is out the door. Five minutes, no more.'),
-            line('rowan', 'Understood. I will keep the crate for you.')] },
-        { label: 'Ride the crowded lift twenty minutes late',
-          outcome: 'You arrive with the late wave and the badge reader stamps the delay.',
-          reply: [line('narrator', 'Three full lifts go up without you. You walk in at 9:20 with the late wave.')] }
+        { label: 'Use the back stairs',
+          outcome: 'You dodge the vans and reach your desk before the lift queue even moves.',
+          reply: [line('narrator', 'Past the mail room and up. You\'re seated before the queue has moved.')] },
+        { label: 'Message Farah: "Lift jam, 5 minutes"',
+          outcome: 'Farah replies okay and saves your morning job for you.',
+          reply: [line('you', 'Lift queue until outside already. Five minutes only.'),
+            line('rowan', 'Okay. I\'ll keep the box for you.')] },
+        { label: 'Wait for the lift, 20 minutes late',
+          outcome: 'You arrive with the late crowd and the scanner records it.',
+          reply: [line('narrator', 'Three full lifts go without you. You walk in at 9:20 with the late gang.')] }
       ]),
       { id: 'd2s2', type: 'task', room: 'openOffice', with: ['rowan', 'kiran'],
-        title: 'Archive box migration',
-        situation: 'A crate of mislabelled paper files needs digitising before the afternoon courier pickup. What is your plan?',
+        title: 'The box of old files',
+        situation: 'A box of messy, wrongly labelled files must be scanned before the courier comes. Plan?',
         scene: [
-          line('rowan', 'This crate goes with the courier at four. Whatever is not digitised by then stays behind.'),
-          line('kiran', 'Half those labels are wrong. I filed some of them, so I know which.'),
-          line('you', 'So it is the whole crate, or the part people actually use.')
+          line('rowan', 'Courier comes at four. Whatever isn\'t scanned by then stays behind.'),
+          line('kiran', 'Half the labels are wrong. I filed some, so I know which ones.'),
+          line('you', 'So scan everything, or just the ones people really use?')
         ],
         choices: [
-          { id: 'd2s2a', label: 'Digitise the whole crate end to end', time: 4, energy: 3, work: 7, late: 0, trust: { rowan: 11, kiran: 4 },
-            outcome: 'The full crate leaves with the courier and Rowan ticks off the migration list.',
-            reply: [line('narrator', 'You scan through lunch. The last folder goes in as the courier signs for the crate.'),
-              line('rowan', 'The whole crate. That is the migration list closed.')] },
-          { id: 'd2s2b', label: 'Co-index active folders with Kiran', time: 2, energy: 2, work: 4, late: 0, trust: { kiran: 17, rowan: 9 },
-            outcome: 'You and Kiran sort the live files fast and label the rest for easy filing.',
-            reply: [line('kiran', 'Live files to me, the rest gets a label. We will be done by two.'),
-              line('rowan', 'The active folders are in. The rest can follow next week.')] },
-          { id: 'd2s2c', label: 'Stack the folders for tomorrow', time: 0, energy: 0, work: 0, late: 0, trust: { rowan: -6 },
-            outcome: 'The courier leaves empty-handed and Rowan frowns at the sealed crate.',
-            reply: [line('narrator', 'Four o\'clock. The courier looks at the sealed crate, shrugs and leaves without it.'),
-              line('rowan', 'That pickup was booked a week ago.')] }
+          { id: 'd2s2a', label: 'Scan the whole box', time: 4, energy: 3, work: 7, late: 0, trust: { rowan: 11, kiran: 4 },
+            outcome: 'The whole box goes with the courier. Farah ticks it off.',
+            reply: [line('narrator', 'You scan through lunch. Last file goes in as the courier signs.'),
+              line('rowan', 'The whole box! Okay, that one is settled.')] },
+          { id: 'd2s2b', label: 'Sort the important ones with Wei Jie', time: 2, energy: 2, work: 4, late: 0, trust: { kiran: 17, rowan: 9 },
+            outcome: 'You two sort the important files fast and label the rest for later.',
+            reply: [line('kiran', 'You pass me the important ones, the rest just label. Can finish by two.'),
+              line('rowan', 'The important ones are in. The rest can go next week.')] },
+          { id: 'd2s2c', label: 'Leave it for tomorrow', time: 0, energy: 0, work: 0, late: 0, trust: { rowan: -6 },
+            outcome: 'The courier leaves with nothing. Farah stares at the unopened box.',
+            reply: [line('narrator', 'Four o\'clock. The courier sees the sealed box, shrugs and goes.'),
+              line('rowan', 'I booked that courier one week ago, you know.')] }
         ] }
     ] },
     { slots: [
-      clockIn(3, 'Probation check-out morning arrives with rain slowing the street outside. How do you clock in?', [
-        line('narrator', 'Day three, and it is raining hard. Today Rowan signs your probation sheet, or does not.'),
-        line('rowan', 'Review is this afternoon. I go through the week\'s ledger first, line by line.'),
-        line('you', 'The street is flooded and the lift is slow again.')
+      clockIn(3, 'It\'s your probation review day and it\'s raining heavily. How do you get in?', [
+        line('narrator', 'Day three, heavy rain. Today Farah signs your probation form... or not.'),
+        line('rowan', 'Your review is this afternoon. I\'ll check this week\'s records, line by line.'),
+        line('you', 'The road is flooded and the lift is slow again.')
       ], [
-        { label: 'Take the stairs through the rain',
-          outcome: 'You climb past the drizzle and clock in on time with tired legs.',
-          reply: [line('narrator', 'Wet shoes, four flights, 8:58. You are at your desk when Rowan looks up.')] },
-        { label: 'Message Rowan about the five-minute rain delay',
-          outcome: 'Rowan appreciates the early notice and keeps your check-out slot open.',
-          reply: [line('you', 'Rain has the street backed up. I am five minutes out.'),
-            line('rowan', 'Noted, and thank you. Your slot this afternoon stays as it is.')] },
-        { label: 'Arrive twenty minutes late in the rain',
-          outcome: 'You walk in soaked twenty minutes after the bell with no word sent.',
-          reply: [line('narrator', 'You wait out the worst of the rain and walk in at 9:20. No message was sent.')] }
+        { label: 'Run through the rain, take the stairs',
+          outcome: 'You reach on time, a bit wet and very tired.',
+          reply: [line('narrator', 'Wet shoes, four floors, 8:58. You\'re at your desk when Farah looks up.')] },
+        { label: 'Message Farah: "Rain, 5 minutes late"',
+          outcome: 'Farah likes that you told her early. Your review slot stays.',
+          reply: [line('you', 'Heavy rain, road jam. I\'m five minutes away.'),
+            line('rowan', 'Noted, thanks. Your review time stays the same.')] },
+        { label: 'Wait for rain to stop, 20 minutes late',
+          outcome: 'You walk in wet, twenty minutes late, without a single message.',
+          reply: [line('narrator', 'You wait for the rain to slow down and walk in at 9:20. No message sent.')] }
       ]),
       { id: 'd3s2', type: 'task', room: 'openOffice', with: ['rowan', 'kiran'],
-        title: 'Probation docket check-out',
-        situation: 'One numbered docket does not match the weekly ledger ahead of Rowan\'s afternoon review. How far do you dig?',
+        title: 'The number that doesn\'t match',
+        situation: 'One form number doesn\'t match the records, just before Farah checks. How far do you dig?',
         scene: [
-          line('kiran', 'Before Rowan sees it: docket 4417 does not match the ledger. It is one of yours.'),
-          line('rowan', 'I review at three. I would rather hear about a problem than find one.'),
-          line('you', 'One docket, somewhere in a week of entries.')
+          line('kiran', 'Before Farah sees: form 4417 isn\'t in the records. It\'s one of yours.'),
+          line('rowan', 'I check at three. Better you tell me the problem than I find it myself.'),
+          line('you', 'One wrong number, somewhere in a whole week of work.')
         ],
         choices: [
-          { id: 'd3s2a', label: 'Reconcile the full ledger line by line', time: 4, energy: 3, work: 7, late: 0, trust: { rowan: 12, kiran: 5 },
-            outcome: 'You trace the stray docket to an old batch and close the ledger without errors.',
-            reply: [line('narrator', 'Line by line, all week. The stray docket turns up in a batch from before you started.'),
-              line('rowan', 'A clean ledger, and you found an old error on the way. Sit down, let us do this review.')] },
-          { id: 'd3s2b', label: 'Verify core entries with Kiran', time: 2, energy: 2, work: 5, late: 0, trust: { kiran: 16, rowan: 10 },
-            outcome: 'Kiran spots the transposed digit in minutes and Rowan accepts the joint note.',
-            reply: [line('kiran', 'There. 4471, not 4417. Two digits swapped, that is all it was.'),
-              line('rowan', 'A joint note, signed by both of you. That will do nicely.')] },
-          { id: 'd3s2c', label: 'Log the mismatch without fixing it', time: 0, energy: 0, work: 0, late: 0, trust: { rowan: -7 },
-            outcome: 'The discrepancy stays open on Rowan\'s review sheet at the end of the week.',
-            reply: [line('narrator', 'You write "mismatch, cause unknown" in the log and leave it there.'),
-              line('rowan', 'So it is still open, on the day I sign your sheet.')] }
+          { id: 'd3s2a', label: 'Check the whole week yourself', time: 4, energy: 3, work: 7, late: 0, trust: { rowan: 12, kiran: 5 },
+            outcome: 'You find the stray form in an old pile. Records all correct now.',
+            reply: [line('narrator', 'Line by line, the whole week. It was in a pile from before you even joined.'),
+              line('rowan', 'All correct, and you found someone\'s old mistake. Sit, let\'s do your review.')] },
+          { id: 'd3s2b', label: 'Check the main ones with Wei Jie', time: 2, energy: 2, work: 5, late: 0, trust: { kiran: 16, rowan: 10 },
+            outcome: 'Wei Jie spots the swapped digits fast. Farah accepts your joint note.',
+            reply: [line('kiran', 'There! It\'s 4471, not 4417. Two numbers swapped only lah.'),
+              line('rowan', 'Both of you signed the note? Okay, that will do.')] },
+          { id: 'd3s2c', label: 'Just write it down, don\'t fix', time: 0, energy: 0, work: 0, late: 0, trust: { rowan: -7 },
+            outcome: 'The mistake is still there on Farah\'s review sheet.',
+            reply: [line('narrator', 'You write "number wrong, don\'t know why" and leave it.'),
+              line('rowan', 'So it\'s still not fixed, on the day I sign your form?')] }
         ] }
     ] }
   ]
