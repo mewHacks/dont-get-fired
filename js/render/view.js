@@ -65,8 +65,9 @@ export function createView(canvas) {
   let w = 1, h = 1, width, height;
   // Space covered by UI (px). The office is centred in what is left, so the canvas can stay full screen.
   const inset = { r: 0, b: 0, t: 0, l: 0 };
-  let insetAnim = 0;
+  let insetAnim = 0, goal = '';
   function setInset(r, b, animate = true, top = 0, left = 0) {
+    if (goal === (goal = [r, b, top, left].join())) return; // same target: do not restart the slide
     cancelAnimationFrame(insetAnim);
     const from = { ...inset }, start = performance.now(), ms = 700;
     const step = (now) => {

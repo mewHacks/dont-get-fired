@@ -144,7 +144,7 @@ function wipe() {
 // The canvas is always full screen; the office is centred in the space the decision card leaves free.
 // Wide screens: tallest the bottom box has been in this run, so the office settles once and does not
 // jump every time the box swaps a line of dialogue for the options. Reset on a new run and on resize.
-// Phones follow the box height instead (too little room to plan for the tallest box).
+// Phones use one fixed share of the screen (see fitWorld).
 let boxHeight = 0;
 function fitWorld() {
   const narrow = window.matchMedia('(max-width: 860px)').matches;
@@ -155,13 +155,12 @@ function fitWorld() {
   if (!play) below = narrow ? window.innerHeight * 0.45 : 0;
   else {
     if (narrow) {
-      // Phone: the box is as tall as what it shows (the card scrolls past 60% of the screen), and the
-      // office sits in the middle of the blue space left above it: lower during the conversation,
-      // easing up when the taller options come in.
-      below = Math.min(Math.max(panel.offsetHeight, window.innerHeight * 0.15), window.innerHeight * 0.6);
+      // Phone: one fixed spot for the office. The box grows and shrinks over its lower edge like a
+      // sheet; following the box made the office jump up and down on every decision.
+      below = window.innerHeight * 0.45;
     } else {
-      // The box is shorter while lines play; plan for the options from the start.
-      boxHeight = Math.max(boxHeight, panel.offsetHeight, window.innerHeight * 0.2);
+      // Wide: the box is short while lines play, so plan for the options from the start.
+      boxHeight = Math.max(boxHeight, panel.offsetHeight, window.innerHeight * 0.3);
       below = Math.min(boxHeight, window.innerHeight * 0.6);
     }
     const job = hud.querySelector('.job')?.getBoundingClientRect();
