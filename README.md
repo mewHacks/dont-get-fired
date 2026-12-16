@@ -23,7 +23,8 @@ There is no build step, no install, no login and no network request: only HTML, 
 
 1. **Start**: pick a career stage (Intern, Fresh Graduate, Experienced), an office (ten levels, unlocked by beating the one before), and name your character once. Progress, name and age are saved in the browser.
 2. **Play a week**: three days of decisions. Click an option or press A, B or C. Hover an option to preview its cost. Characters react, and you get a verdict, an ending and a day-by-day log.
-3. **Compare plans**: see how ACO and random search would have planned the same week under three trials (Routine, Commute disruption, Deadline pressure).
+3. **See a better week**: a plain list of what you could change. The technical section underneath compares ACO with random search under three trials (Routine, Commute disruption, Deadline pressure).
+4. **Share**: download your score and ending as an image from the final review.
 
 The **?** button runs a short spotlight tour, shown automatically the first time you reach a decision.
 
@@ -33,13 +34,13 @@ The **?** button runs a short spotlight tour, shown automatically the first time
 - Each person gets one hidden **like** and one hidden **dislike**, rolled fresh every run. A choice they like adds 6 trust, one they dislike removes 6, on top of the normal trust changes.
 - You start with only a first impression. A person's preference is revealed when you see them react, then it appears in the People panel, in the decision card, and in a hover card when you point at a character in the office.
 - The final review shows an **ending** (Lone Wolf, Team Player, Clockwork, Straight Talker or Corner-Cutter), how many likes you matched and dislikes you tripped, and everyone's real preferences.
-- Note: the Compare panel's search runs on the real hidden preferences, so its suggested plan can reveal them.
+- Note: the better-week search runs on the real hidden preferences, so its suggested plan can reveal them.
 
 ## Look and sound
 
 - LinkedIn palette and system font, with chunky 3D-style buttons and neutral borders. No emoji; icons are Lucide-style SVGs. See `DESIGN.md` for the original rules (its pixel-art notes are partly superseded).
 - The office is a low-poly 3D scene rendered at the screen's real resolution. The canvas is always full screen and the camera centres the office in the space the decision card leaves free, animating when a run starts.
-- Sound effects are synthesised with Web Audio (no audio files): clicks, good and bad outcomes, likes and dislikes, end of day and the final result. A Sound button in the dock mutes them and remembers the setting.
+- Sound effects are synthesised with Web Audio (no audio files): clicks, good and bad outcomes, likes and dislikes, end of day and the final result. A Sound button on the main menu mutes them and remembers the setting.
 - Accessibility: respects reduced-motion, keyboard shortcuts for choices, labels on icons and meters, and a text description of everything in the 3D view.
 
 ## Layout

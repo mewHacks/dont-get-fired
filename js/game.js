@@ -7,8 +7,9 @@ import { DIFFICULTIES, TRIALS, DEFAULT_TRAITS, makeProfile, evaluate, trace, fea
 import { makeRng } from './rng.js';
 import { play, toggleMute, isMuted } from './sfx.js';
 import { startTour } from './tour.js';
+import { drawCard } from './share.js';
 import { runSearch, ACO_DEFAULTS } from './aco.js';
-import { h, icon, hydrateIcons, openModal, modalOpen, drawChart, fmt, signed, bar } from './ui.js';
+import { h, icon, hydrateIcons, openModal, modalOpen, drawChart, fmt, signed, bar, portrait } from './ui.js';
 
 const ROOM_NAMES = {
   lobby: 'Lobby', openOffice: 'Open Office', meetingRoom: 'Meeting Room', managerOffice: "Manager's Office",
@@ -83,6 +84,7 @@ async function initRenderer() {
   } catch (err) {
     console.warn('3D view unavailable, continuing without it.', err);
     renderer = stub;
+    worldStatus.classList.remove('sr'); // the one status message sighted players need to see
     say('The 3D office view could not start on this device. The game still works from the panel.');
   }
 }
@@ -94,7 +96,17 @@ function say(text) { worldStatus.textContent = text; }
 // ---------- small view helpers ----------
 
 // 'menu': office full screen behind the main menu. 'play': office moved aside, decision box in.
-function setMode(mode) { document.body.dataset.mode = mode; fitWorld(); }
+function setMode(mode) {
+  if (document.body.dataset.mode !== mode && !reducedMotion) wipe();
+  document.body.dataset.mode = mode;
+  fitWorld();
+}
+// A blue sheet sweeps across when moving between the menu and the office.
+function wipe() {
+  const sheet = h('div', { class: 'wipe', 'aria-hidden': 'true' });
+  sheet.addEventListener('animationend', () => sheet.remove());
+  document.body.append(sheet);
+}
 // The canvas is always full screen; the office is centred in the space the decision card leaves free.
 function fitWorld() {
   const narrow = window.matchMedia('(max-width: 860px)').matches;
@@ -168,7 +180,6 @@ function renderHud(cost = {}) {
 function updateNav() {
   const inRun = !!game.profile && game.screen !== 'levels';
   document.querySelector('[data-nav="people"]').disabled = !inRun;
-  document.querySelector('[data-nav="compare"]').disabled = !inRun || game.live.state.days.length === 0;
 }
 
 function stepsBar(done, total) {
@@ -196,26 +207,22 @@ function showMenu(step = 'title') {
   let card;
 
   if (step === 'title') {
-    preview(LEVELS[highest]);
+    preview(LEVELS.at(-1)); // the biggest office makes the best backdrop
     card = h('div', { class: 'menu-card hero' },
       h('h1', { class: 'logo' }, 'Dont', h('br'), 'Get', h('br'), 'Fired'),
       h('p', { class: 'tagline' }, 'A career survival simulation'),
       h('div', { class: 'menu-actions' },
-        pill('Start', () => {
-          // fade the title out, then bring in the next screen
-          card.classList.add('leaving');
-          setTimeout(() => showMenu('stage'), reducedMotion ? 0 : 280);
-        }, { big: true, icon: 'arrow' }),
+        pill('Start', () => toStep('stage'), { big: true, icon: 'arrow' }),
         pill('SDG 8: decent work', openSdg, { secondary: true, icon: 'globe' })),
       h('p', { class: 'fine' }, 'Everything here is fictional: the people, the review and the firing risk.'));
   } else if (step === 'stage') {
-    preview(LEVELS[highest]);
+    preview(LEVELS.at(-1));
     card = h('div', { class: 'menu-card wide' },
       h('h1', { class: 'menu-title' }, 'Choose your career stage'),
       h('div', { class: 'stages' }, Object.values(DIFFICULTIES).map((d) => h('button', { class: 'stage-btn', type: 'button',
-        onclick: () => { game.difficulty = d.id; showMenu('levels'); } },
+        onclick: () => { game.difficulty = d.id; toStep('levels'); } },
         h('span', { class: 'tier' }, TIERS[d.id]), h('strong', {}, d.label), h('span', { class: 'blurb' }, d.blurb.replace(/^(Easiest|Balanced|Hardest)\. /, ''))))),
-      h('div', { class: 'menu-foot' }, pill('Back', () => showMenu('title'), { secondary: true })));
+      h('div', { class: 'menu-foot' }, pill('Back', () => toStep('title'), { secondary: true })));
   } else {
     const info = h('div', { class: 'level-info', 'aria-live': 'polite' });
     const play = pill('Play', () => (game.named ? startRun(LEVELS[menuLevel]) : askName(LEVELS[menuLevel])), { big: true, icon: 'arrow' });
@@ -239,7 +246,7 @@ function showMenu(step = 'title') {
       h('ol', { class: 'tiles' }, tiles.map((t) => h('li', {}, t))),
       info,
       h('div', { class: 'menu-foot' },
-        pill('Back', () => showMenu('stage'), { secondary: true }),
+        pill('Back', () => toStep('stage'), { secondary: true }),
         game.named && pill(`Playing as ${game.name}: change`, () => askName(LEVELS[menuLevel]), { secondary: true }),
         h('label', { class: 'check' },
           h('input', { type: 'checkbox', checked: progress.unlockAll, onchange: (e) => { progress.unlockAll = e.target.checked; saveProgress(); showMenu('levels'); } }),
@@ -250,6 +257,11 @@ function showMenu(step = 'title') {
   menu.classList.toggle('hero', step === 'title');
   menu.replaceChildren(card);
   if (!modalOpen()) (card.querySelector('.tile[aria-pressed="true"]') || card.querySelector('button'))?.focus({ preventScroll: true });
+}
+
+function toStep(step) {
+  menu.firstElementChild?.classList.add('leaving');
+  setTimeout(() => showMenu(step), reducedMotion ? 0 : 220);
 }
 
 function askName(level) {
@@ -330,14 +342,13 @@ function peopleStrip(ids) {
   return h('div', { class: 'crew' }, cast.map((i) => {
     const p = game.level.cast[i], kn = game.known[i];
     return h('div', { class: `mate ${mood(trust[i])}` },
-      h('span', { class: `avatar ${p.kind === 'boss' ? 'boss' : ''}`, 'aria-hidden': 'true' }, p.name.replace(/^Dr /, '').charAt(0)),
+      portrait(game.level.cast, i),
       h('div', { class: 'mate-body' },
-        h('strong', {}, p.name),
+        h('div', {}, h('strong', {}, p.name), h('span', { class: 'muted' }, ` ${p.title}`)),
         bar(trust[i], mood(trust[i])),
-        h('span', { class: 'learn' },
-          kn.like ? [icon('heart', 's16'), PHRASE.like[kn.like]] : '? likes',
-          ' ',
-          kn.dislike ? [icon('alert', 's16'), PHRASE.dislike[kn.dislike]] : '? dislikes')));
+        h('div', { class: 'traits-row' },
+          chip(kn.like ? PHRASE.like[kn.like] : 'Likes ?', 'good', 'heart'),
+          chip(kn.dislike ? PHRASE.dislike[kn.dislike] : 'Dislikes ?', 'bad', 'alert'))));
   }));
 }
 
@@ -476,6 +487,20 @@ function historyList(steps, changedFrom) {
 
 const ENDING_ICON = { 'Lone Wolf': 'user', 'Team Player': 'users', 'Clockwork': 'clock', 'Straight Talker': 'bell', 'Corner-Cutter': 'x' };
 
+function openShare(score, verdict, e) {
+  const trust = game.live.state.trust;
+  const best = trust.indexOf(Math.max(...trust));
+  const card = drawCard({ name: game.name, level: game.level.number, stage: game.profile.difficulty.label,
+    score, verdict, archetype: e.archetype, blurb: BLURB[e.archetype], liked: e.liked, disliked: e.disliked,
+    ally: { name: castName(best), trust: trust[best] } });
+  const url = card.toDataURL('image/png');
+  openModal({ title: 'Your week, wrapped', narrow: true, build(body) {
+    body.append(
+      h('img', { class: 'wrapped', src: url, alt: `${game.name}: ${e.archetype}, ${Math.round(score)} out of 100, ${verdict}` }),
+      h('div', { class: 'row end' }, h('a', { class: 'pill', href: url, download: 'dontgetfired-wrapped.png' }, 'Download image')));
+  } });
+}
+
 function endingCard(result) {
   const e = ending(game.profile, game.plan);
   const v = result.trials[0].verdict;
@@ -490,11 +515,14 @@ function endingCard(result) {
       h('div', {},
         h('p', { class: 'eyebrow' }, 'Your ending'),
         h('h3', { class: 'e-title' }, e.archetype),
-        h('p', { class: 'e-blurb' }, BLURB[e.archetype], ' ', h('strong', {}, tail)))),
+        h('p', { class: 'e-blurb' }, BLURB[e.archetype], ' ', h('strong', {}, tail))),
+      h('button', { class: 'share-btn', type: 'button', title: 'Share your week',
+        onclick: () => openShare(result.trials[0].score, v, e) },
+        icon('share'), h('span', { class: 'sr' }, 'Share your result'))),
     h('div', { class: 'e-stats' }, stat('heart', e.liked, 'likes matched', 'good'), stat('alert', e.disliked, 'dislikes tripped', 'bad')),
     h('p', { class: 'e-sub' }, 'What they were really like'),
     h('div', { class: 'e-people' }, game.level.cast.map((p, i) => h('div', { class: 'e-person' },
-      h('span', { class: `avatar ${p.kind === 'boss' ? 'boss' : ''}`, 'aria-hidden': 'true' }, p.name.replace(/^Dr /, '').charAt(0)),
+      portrait(game.level.cast, i),
       h('div', { class: 'e-person-body' },
         h('strong', {}, p.name), h('span', { class: 'muted' }, ` ${p.title}`),
         h('div', { class: 'e-row' }, chip(`Likes ${PHRASE.like[game.prefs[i].like]}`, 'good', 'heart'), hits[i].like > 0 && h('span', { class: 'e-hit good' }, `you hit it ${hits[i].like}x`)),
@@ -516,15 +544,15 @@ function showRecap(dayIndex) {
   if (day.C < 55) tips.push('Trust is low. Choices that involve a colleague or your boss raise it, and it carries into tomorrow.');
   if (!tips.length) tips.push('A balanced day. Trust carries over; time, energy and lateness reset tomorrow.');
   setPanel(h('div', { class: 'card' },
-    h('p', { class: 'eyebrow' }, `Day ${dayIndex + 1} review / Routine trial`),
-    h('div', { class: 'row' }, h('span', { class: 'score-big' }, fmt(day.score)), h('span', { class: 'muted' }, 'day score out of 100')),
-    h('p', {}, `Fictional firing-risk index for the day: `, h('span', { class: 'px' }, fmt(100 - day.score)), ' out of 100.'),
+    h('p', { class: 'eyebrow' }, `Day ${dayIndex + 1} review`),
+    h('div', { class: 'row' }, h('span', { class: 'score-big' }, fmt(day.score)), h('span', { class: 'muted' }, 'out of 100')),
     componentRows(day, game.profile.difficulty),
-    h('ul', { class: 'muted' }, tips.map((t) => h('li', {}, t))),
-    h('h3', {}, 'What you chose'),
-    historyList(game.live.steps.filter((st) => st.day === dayIndex)),
+    h('p', { class: 'muted' }, tips[0]),
+    h('details', { class: 'more' },
+      h('summary', {}, 'What you chose'),
+      historyList(game.live.steps.filter((st) => st.day === dayIndex)),
+      pill('See a better week', openCompare, { secondary: true, icon: 'chart' })),
     h('div', { class: 'row end' },
-      pill('Compare plans', openCompare, { secondary: true, icon: 'chart' }),
       pill(last ? 'See the final review' : `Start Day ${dayIndex + 2}`, () => { if (run !== game.runId) return; if (last) showResults(); else enterSlot(game.plan.length); }, { icon: 'arrow' }))));
 }
 
@@ -547,19 +575,20 @@ function showResults() {
       h('h2', {}, `${game.name}: `, verdictTag(routine.verdict)),
       h('p', {}, survived
         ? (nextLevel ? `You kept your job. Level ${nextLevel.number} is open.` : 'You kept your job on the hardest floor.')
-        : 'In the Routine trial this week ends with a fictional dismissal. Replay it, or see what the ant colony would change.'),
+        : 'In the Routine trial this week ends with a fictional dismissal. Replay it, or see a better week.'),
+      h('div', { class: 'row' }, h('span', { class: 'score-big' }, fmt(routine.score)), h('span', { class: 'muted' }, 'score out of 100')),
+      endingCard(result),
+      h('div', { class: 'row end' },
+        pill('See a better week', openCompare, { secondary: true, icon: 'chart' }),
+        pill('Replay', () => startRun(game.level), { secondary: !!(nextLevel && isUnlocked(index + 1)), icon: 'rotate' }),
+        nextLevel && isUnlocked(index + 1) && pill(`Level ${nextLevel.number}`, () => startRun(nextLevel), { icon: 'arrow' }))),
+    h('details', { class: 'card more' },
+      h('summary', {}, 'Score details'),
       h('div', { class: 'trials' }, result.trials.map((t) => h('div', { class: 'trial' },
         h('h4', {}, t.label), h('span', { class: 'px' }, fmt(t.score)), verdictTag(t.verdict),
         h('span', { class: 'muted' }, `Risk index ${fmt(t.risk)}`)))),
       h('p', {}, h('strong', {}, `${fired} of 3 fictional trials`), ' end in Fired. Combined fitness (mean of the three): ', h('span', { class: 'px' }, fmt(result.fitness)), '.'),
-      endingCard(result),
       h('p', { class: 'muted' }, `Avatar age: ${game.age} (0% weight). Scores and the risk index follow this game's made-up rules, not any real workplace.`),
-      h('div', { class: 'row end' },
-        pill('Compare with ACO', openCompare, { icon: 'chart' }),
-        pill('Replay this level', () => startRun(game.level), { secondary: true, icon: 'rotate' }),
-        nextLevel && isUnlocked(index + 1) && pill(`Level ${nextLevel.number}`, () => startRun(nextLevel), { secondary: true, icon: 'arrow' }),
-        pill('All levels', () => showMenu('levels'), { secondary: true, icon: 'house' }))),
-    h('div', { class: 'card' },
       h('h3', {}, 'Day by day (Routine trial)'),
       h('table', { class: 'plain' },
         h('thead', {}, h('tr', {}, ['Day', 'Collaboration', 'Attendance', 'Delivery', 'Score'].map((t) => h('th', { scope: 'col' }, t)))),
@@ -575,16 +604,15 @@ function openPeople() {
   const trust = game.live.state.trust;
   openModal({ title: 'People', narrow: true, build(body) {
     body.append(
-      h('p', { class: 'muted' }, 'Trust so far this week (Routine trial). It carries from day to day.'),
       h('ul', { class: 'people' }, game.level.cast.map((p, i) => h('li', {},
-        h('span', { class: `avatar ${p.kind === 'boss' ? 'boss' : ''}`, 'aria-hidden': 'true' }, p.name.replace(/^Dr /, '').charAt(0)),
-        h('div', {},
-          h('strong', {}, p.name), ` / ${p.title}${p.kind === 'boss' ? ' (boss)' : ''}`,
-          h('p', { class: 'muted' }, `First impression: ${p.style}`),
-          h('p', {}, game.known[i].like || game.known[i].dislike
-            ? [game.known[i].like && `Likes ${PHRASE.like[game.known[i].like]}. `, game.known[i].dislike && `Dislikes ${PHRASE.dislike[game.known[i].dislike]}.`]
-            : 'Still getting to know them. Watch how they react.'),
-          h('div', { class: 'kv', style: 'grid-template-columns:auto 1fr auto' }, h('span', {}, 'Trust'), bar(trust[i], trust[i] >= 60 ? 'good' : trust[i] < 40 ? 'bad' : 'warn'), h('span', { class: 'px' }, String(trust[i])))))))
+        portrait(game.level.cast, i),
+        h('div', { class: 'card-info' },
+          h('div', {}, h('strong', { class: 'card-name' }, p.name), h('span', { class: 'muted' }, ` ${p.title}${p.kind === 'boss' ? ' (boss)' : ''}`)),
+          h('p', { class: 'muted' }, p.style),
+          h('div', { class: 'traits-row' },
+            chip(game.known[i].like ? `Likes ${PHRASE.like[game.known[i].like]}` : 'Likes ?', 'good', 'heart'),
+            chip(game.known[i].dislike ? `Dislikes ${PHRASE.dislike[game.known[i].dislike]}` : 'Dislikes ?', 'bad', 'alert')),
+          h('div', { class: 'kv', style: 'grid-template-columns:auto 1fr auto' }, h('span', {}, 'Trust'), bar(trust[i], mood(trust[i])), h('span', { class: 'px' }, String(trust[i])))))))
     );
   } });
 }
@@ -638,12 +666,14 @@ function openCompare() {
   let seed = game.seed;
 
   openModal({
-    title: 'Compare plans',
+    title: 'A better week',
     onClose: cancelSearch,
     build(body) {
       const cards = h('div', { class: 'trials' });
       const cardsNote = h('p', { class: 'muted' });
       const out = h('div', {});
+      const plain = h('div', { role: 'status' });
+      let chartData = { budget: BUDGET };
       const chart = h('canvas', { class: 'chart', role: 'img', 'aria-label': 'Best score so far against plans evaluated, for ant colony and random search' });
       const chartText = h('p', { class: 'muted', role: 'status' }, 'No search has run yet.');
       const runBtn = pill(`Run ACO and random search (${BUDGET} plans each)`, start, { icon: 'target' });
@@ -694,7 +724,8 @@ function openCompare() {
         const onProgress = (snap) => {
           if (token.cancelled || run !== game.runId) return;
           live[snap.method] = snap;
-          drawChart(chart, { aco: live.aco?.bestSoFar, random: live.random?.bestSoFar, player: mine, budget: BUDGET });
+          chartData = { aco: live.aco?.bestSoFar, random: live.random?.bestSoFar, player: mine, budget: BUDGET };
+          drawChart(chart, chartData);
           const a = live.aco; const r = live.random;
           chartText.textContent = `ACO: ${a ? a.evaluations : 0} of ${BUDGET} plans, best ${a ? fmt(a.best.fitness) : '-'}. ` +
             `Random: ${r ? r.evaluations : 0} of ${BUDGET} plans, best ${r ? fmt(r.best.fitness) : '-'}. ` +
@@ -714,7 +745,8 @@ function openCompare() {
       function report(profile, aco, random, mine) {
         const best = aco.best;
         trialCards(best, `Best ACO plan${complete ? '' : ' (preview: assumes the rest of the week follows the suggestion)'}.`);
-        drawChart(chart, { aco: aco.bestSoFar, random: random.bestSoFar, player: mine, budget: BUDGET });
+        chartData = { aco: aco.bestSoFar, random: random.bestSoFar, player: mine, budget: BUDGET };
+        drawChart(chart, chartData);
         const lead = best.fitness - random.best.fitness;
         chartText.textContent = `Finished. ACO best ${fmt(best.fitness)}, random best ${fmt(random.best.fitness)} ` +
           `(${Math.abs(lead) < 0.05 ? 'a tie' : lead > 0 ? `ACO ahead by ${fmt(lead)}` : `random ahead by ${fmt(-lead)}`}), ${BUDGET} plans and ${aco.rollouts} trial rollouts each. ` +
@@ -770,9 +802,20 @@ function openCompare() {
             h('ul', {}, others.map((t) => h('li', {}, `Fitness ${fmt(t.fitness)}, differs from the best in ${t.plan.filter((c, i) => c !== best.plan[i]).length} decision(s)`))));
         }
         out.replaceChildren(...parts);
+
+        const tips = steps.filter((st) => st.slotIndex >= prefix.length && (!complete || best.plan[st.slotIndex] !== plan[st.slotIndex]));
+        plain.replaceChildren(
+          complete
+            ? h('p', {}, 'Your week: ', h('strong', {}, fmt(mine)), ' / Best we found: ', h('strong', {}, fmt(best.fitness)), ' (out of 100, averaged over a normal week, commute trouble and a deadline rush).')
+            : h('p', {}, 'Here is one good way to finish the week.'),
+          tips.length && (!complete || best.fitness > mine)
+            ? h('ol', { class: 'history' }, tips.map((st) => h('li', {}, h('strong', {}, `Day ${st.day + 1}, ${st.title}: `), st.label)))
+            : h('p', {}, 'Nothing to change. Nice work.'));
       }
 
-      body.append(
+      plain.append(h('p', {}, 'Looking for a better week...'));
+      body.append(plain, h('details', { class: 'more', ontoggle: () => drawChart(chart, chartData) },
+        h('summary', {}, 'How this works: Ant Colony Optimization (technical)'),
         h('p', {}, complete
           ? 'Your finished week, replayed under three trials. Then let two searches look for a better week from the same starting point.'
           : 'Your week so far under three trials. A search can preview how the rest of the week could go, keeping the decisions you have already made.'),
@@ -789,9 +832,9 @@ function openCompare() {
           runBtn, stopBtn),
         chart,
         h('div', { class: 'legend', 'aria-hidden': 'true' }, h('span', {}, h('i', {}), 'Ant colony'), h('span', {}, h('i', { class: 'random' }), 'Random'), complete && h('span', {}, h('i', { class: 'you' }), 'Your plan')),
-        chartText, out);
+        chartText, out));
       showMine();
-      requestAnimationFrame(() => drawChart(chart, { budget: BUDGET }));
+      start();
     }
   });
 }
@@ -802,7 +845,7 @@ hydrateIcons();
 document.getElementById('dock').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-nav]');
   if (!btn || btn.disabled) return;
-  ({ levels: leaveToLevels, people: openPeople, compare: openCompare, sdg: openSdg, sound: toggleSound, help: startTour })[btn.dataset.nav]();
+  ({ levels: leaveToLevels, people: openPeople, sound: toggleSound, help: startTour })[btn.dataset.nav]();
 });
 // Keyboard shortcuts in a decision: A/B/C or 1/2/3 pick an option (Enter then confirms it).
 document.addEventListener('keydown', (e) => {

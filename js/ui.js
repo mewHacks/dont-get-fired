@@ -23,6 +23,7 @@ const ICONS = {
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/>',
   target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>'
 };
 
@@ -68,7 +69,21 @@ export function bar(value, tone = '') {
     h('i', { style: `width:${Math.max(0, Math.min(100, value))}%` }));
 }
 
-const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
+// Character-card portrait: the same blocky face, hair and shirt as the 3D model (js/render/models.js).
+export function portrait(cast, i) {
+  const boss = cast[i].kind === 'boss';
+  const n = boss ? i : cast.slice(0, i).filter((p) => p.kind !== 'boss').length; // colleagues are numbered on their own
+  const shirt = boss ? '#191919' : ['#2F6FEB', '#2FB36D', '#9B5DE5', '#E07A5F', '#70B5F9', '#E5484D'][n % 6];
+  const hair = ['#191919', '#8A6440', '#B98B5E'][n % 3];
+  const span = h('span', { class: `portrait ${boss ? 'boss' : ''}`, 'aria-hidden': 'true' });
+  span.innerHTML = `<svg viewBox="0 0 48 56"><path fill="${shirt}" d="M8 40h32v16H8z"/>`
+    + (boss ? '<path fill="#fff" d="M18 40h12v16H18z"/><path fill="#E5484D" d="M22 40h4v14h-4z"/>' : '')
+    + `<path fill="#F3F2EF" d="M10 12h28v28H10z"/><path fill="${hair}" d="M8 6h32v11H8zM8 17h6v12H8z"/>`
+    + '<path fill="#191919" d="M18 23h4v7h-4zM29 23h4v7h-4z"/></svg>';
+  return span;
+}
+
+const FOCUSABLE ='summary, button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])';
 const stack = [];
 
 // Accessible modal dialog: focus moves in, Tab is trapped, Escape closes, focus returns on close.
@@ -97,7 +112,7 @@ export function openModal({ title, narrow = false, dismissible = true, onClose, 
     if (stack[stack.length - 1] !== api) return;
     if (e.key === 'Escape' && dismissible) { e.preventDefault(); close('escape'); return; }
     if (e.key !== 'Tab') return;
-    const items = [...modal.querySelectorAll(FOCUSABLE)];
+    const items = [...modal.querySelectorAll(FOCUSABLE)].filter((el) => el.getClientRects().length); // skip folded content
     if (!items.length) return;
     const first = items[0];
     const last = items[items.length - 1];

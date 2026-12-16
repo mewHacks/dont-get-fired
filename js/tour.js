@@ -7,8 +7,7 @@ const STEPS = [
   { sel: '.plate.meters', title: 'Watch your time and energy', text: 'You get a fresh supply every morning. Hover over an option to see what it would spend on these meters before you pick it.' },
   { sel: '.crew', title: 'Read the room', text: 'These are the people involved. The bar is their trust in you. Each person secretly likes and dislikes certain styles. Watch how they react to learn what they want.' },
   { sel: '[data-nav="people"]', title: 'Check on people', text: 'The People panel lists what you have learned about everyone. You can also hover over a character in the office to see their trust.' },
-  { sel: '[data-nav="compare"]', title: 'Compare plans', text: 'After day 1, see how an ant-colony search would have planned your week, and try what-if settings.' },
-  { title: 'Your ending', text: 'At the end of the week you get a verdict (Retained, Warning or Fired) and an ending based on how you played, plus everyone\'s real likes and dislikes. Replay to try a different style. Good luck!' }
+  { title: 'Your ending', text: 'At the end of the week you get a verdict (Retained, Warning or Fired) and an ending based on how you played, plus everyone\'s real likes and dislikes. Share your result card, see a better week, or replay to try a different style. Good luck!' }
 ];
 
 const visible = (el) => el && el.getClientRects().length > 0 && !el.disabled;
