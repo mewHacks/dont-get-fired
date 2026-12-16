@@ -642,8 +642,10 @@ body[data-mode="menu"] .menu-card { pointer-events: auto; }
   .menu-card.hero .fine { display: none; }
 }
 
-.share-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
-.share-row .pill { gap: 8px; min-height: 44px; padding: 8px 16px; }
+.share-box { display: grid; gap: 20px; padding: 8px 0 4px; }
+.share-box > p:empty { display: none; }
+.share-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; }
+.share-actions .pill { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-width: 0; min-height: 48px; margin: 0; padding: 8px 12px; white-space: nowrap; text-decoration: none; }
 .pill.share-ig { background: linear-gradient(45deg, #F58529, #DD2A7B 55%, #8134AF); border-color: transparent; color: #fff; }
 .pill.share-in { background: #0A66C2; color: #fff; }
 

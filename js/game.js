@@ -827,7 +827,7 @@ function openShare(score, verdict, e) {
   let url, link, file = null;
   const img = h('img', { class: 'wrapped', alt: `${e.archetype}, ${Math.round(score)} out of 100, ${verdict}` });
   const note = h('p', { class: 'muted', role: 'status' });
-  const download = h('a', { class: 'pill secondary', download: fileName, title: 'Download image', 'aria-label': 'Download image' }, icon('download'));
+  const download = h('a', { class: 'pill secondary', download: fileName, title: 'Download image' }, icon('download'), 'Save image');
   const linkedin = h('a', { class: 'pill share-in', target: '_blank', rel: 'noopener' }, icon('linkedin'), 'LinkedIn');
   const refresh = () => {
     const card = drawCard({ name: game.named ? game.name : 'New hire', level: game.level.number, stage: game.profile.difficulty.label,
@@ -863,17 +863,17 @@ function openShare(score, verdict, e) {
   const copy = h('button', { class: 'pill secondary', type: 'button', onclick: async () => {
     try { await navigator.clipboard.writeText(link); note.textContent = 'Challenge link copied. Paste it in your post or a comment.'; }
     catch { note.textContent = link; }
-  } }, 'Copy "beat my score" link');
+  } }, 'Copy link');
+  copy.title = 'Copy "beat my score" link';
   refresh();
   openModal({ title: 'Your week, wrapped', narrow: true, build(body) {
-    body.append(
+    body.append(h('div', { class: 'share-box' },
       h('div', { class: 'field' }, h('label', { for: 'share-name' }, 'Name on your card'), name),
       img,
-      h('div', { class: 'share-row' },
+      h('div', { class: 'share-actions' },
         h('button', { class: 'pill share-ig', type: 'button', onclick: shareTo('Instagram') }, icon('instagram'), 'Instagram'),
-        linkedin, download),
-      h('div', { class: 'share-row' }, copy),
-      note);
+        linkedin, download, copy),
+      note));
   } });
 }
 
