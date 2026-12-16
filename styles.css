@@ -903,3 +903,7 @@ body:not([data-mode="play"]) .notes { display: none; }
 .ahead-cost .ico + .ico, .ahead-cost .ico:not(:first-child) { margin-left: 6px; }
 @media (max-width: 860px) { .notes-body { padding: 12px; gap: 10px; } .notes-body .eyebrow + h2 { margin-top: 0; } }
 .talk-card > *, .talk-card .after-talk > * { flex: none; } /* short phones scroll the box instead of squashing the line */
+
+/* 3D unavailable or interrupted: a still picture of the office */
+.world.no3d { background: var(--li-blue) url(assets/office.jpg) center / contain no-repeat; }
+.world.no3d canvas, .world.no3d .world-overlay { visibility: hidden; }

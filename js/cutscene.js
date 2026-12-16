@@ -236,6 +236,8 @@ export function playCutscene(verdict, cast, onShare) {
   const close = () => { cancelAnimationFrame(frame); removeEventListener('keydown', onKey, true); stage.dispose(); root.remove(); };
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   addEventListener('keydown', onKey, true);
+  // 3D dropped mid-scene: go straight to the results rather than show a blank screen.
+  canvas.addEventListener('webglcontextlost', () => { if (root.isConnected) close(); });
   const finish = () => {
     ended = true;
     root.classList.add('ended');

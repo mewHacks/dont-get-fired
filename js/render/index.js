@@ -8,7 +8,8 @@ const pick = items => items[Math.floor(Math.random() * items.length)];
 const unknown = id => console.warn('Unknown office actor or room', id);
 
 export function createRenderer({ canvas, overlay, reducedMotion = false }) {
-  const view = createView(canvas);
+  let view = createView(canvas);
+  let inset = [0, 0, 0, 0], retry = 0;
   const actors = new Map();
   let layout, floor, marker, frame, disposed = false;
   let idle = false, nextVisit = 0, dirty = false;
@@ -251,6 +252,7 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
   }
 
   function tick() {
+    frame = requestAnimationFrame(tick); // first, so one bad frame never stops the loop
     const now = performance.now();
     if (layout) {
       if (idle && now >= nextVisit) visit(now);
@@ -260,7 +262,6 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
         dirty = false;
       }
     }
-    frame = requestAnimationFrame(tick);
   }
   frame = requestAnimationFrame(tick);
 
@@ -287,9 +288,32 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
   function onClick(e) {
     if (tapCb && layout) tapCb(actorAt(e), e.clientX, e.clientY);
   }
-  canvas.addEventListener('pointermove', onPointer);
-  canvas.addEventListener('pointerleave', onLeave);
-  canvas.addEventListener('click', onClick);
+  const events = { pointermove: onPointer, pointerleave: onLeave, click: onClick,
+    webglcontextlost: onLost, webglcontextrestored: onRestored };
+  const listen = method => Object.entries(events).forEach(([type, fn]) => canvas[method](type, fn));
+  listen('addEventListener');
+
+  // The browser can drop the 3D context at any time. Show the still picture (CSS .no3d) meanwhile,
+  // and if the context does not come back by itself, start again on a new canvas.
+  function still(on) { canvas.parentElement.classList.toggle('no3d', on); }
+  function onLost() { still(true); clearTimeout(retry); retry = setTimeout(rebuild, 1000); }
+  function onRestored() { clearTimeout(retry); still(false); dirty = true; }
+  function rebuild() {
+    const next = canvas.cloneNode();
+    let fresh;
+    try { fresh = createView(next); } catch { retry = setTimeout(rebuild, 3000); return; }
+    listen('removeEventListener');
+    view.dispose();
+    canvas.replaceWith(next);
+    canvas = next;
+    view = fresh;
+    listen('addEventListener');
+    if (floor) view.scene.add(floor);
+    view.resize(layout);
+    view.setInset(inset[0], inset[1], false, inset[2], inset[3]);
+    still(false);
+    dirty = true;
+  }
   const onHover = (cb) => { hoverCb = cb; };
   const onTap = (cb) => { tapCb = cb; };
 
@@ -297,9 +321,8 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(frame);
-    canvas.removeEventListener('pointermove', onPointer);
-    canvas.removeEventListener('pointerleave', onLeave);
-    canvas.removeEventListener('click', onClick);
+    clearTimeout(retry);
+    listen('removeEventListener');
     clear();
     view.dispose();
   }
@@ -314,7 +337,10 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
   }
 
   // r, b and top: pixels of the screen covered by UI on the right, bottom and top.
-  function setInset(r, b, top = 0, left = 0) { if (!disposed) view.setInset(r, b, !reducedMotion, top, left); }
+  function setInset(r, b, top = 0, left = 0) {
+    inset = [r, b, top, left];
+    if (!disposed) view.setInset(r, b, !reducedMotion, top, left);
+  }
 
   return { onHover, onTap, setInset, loadLevel, moveActor, gather, sendHome, setHighlight,
     showBubble, popText, setTrust, react, setBusy, setIdle, resize, dispose };

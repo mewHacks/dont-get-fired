@@ -99,11 +99,18 @@ let renderer = stub;
 async function initRenderer() {
   try {
     const mod = await import('./render/index.js');
-    renderer = mod.createRenderer({
+    const options = {
       canvas: document.getElementById('world-canvas'),
       overlay: document.getElementById('world-overlay'),
       reducedMotion
-    });
+    };
+    // A busy graphics driver can refuse once and accept a moment later.
+    for (let attempt = 1; ; attempt++) {
+      try { renderer = mod.createRenderer(options); break; } catch (err) {
+        if (attempt === 3) throw err;
+        await new Promise(resolve => setTimeout(resolve, 600));
+      }
+    }
     renderer.onHover(showHoverCard);
     renderer.onTap(showHoverCard); // touch screens have no hover
     // The world element slides and resizes between the menu and play layouts; keep the view fitted.
@@ -112,6 +119,7 @@ async function initRenderer() {
   } catch (err) {
     console.warn('3D view unavailable, continuing without it.', err);
     renderer = stub;
+    worldEl.classList.add('no3d'); // still picture of the office instead of a blank screen
     worldStatus.classList.remove('sr'); // the one status message sighted players need to see
     say('The 3D office view could not start on this device. The game still works from the panel.');
   }
