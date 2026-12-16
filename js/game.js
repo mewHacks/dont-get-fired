@@ -8,6 +8,7 @@ import { makeRng } from './rng.js';
 import { play, toggleMute, isMuted } from './sfx.js';
 import { startTour } from './tour.js';
 import { drawCard } from './share.js';
+import { playCutscene } from './cutscene.js';
 import { runSearch, ACO_DEFAULTS } from './aco.js';
 import { h, icon, hydrateIcons, openModal, modalOpen, drawChart, fmt, signed, bar, portrait } from './ui.js';
 
@@ -19,6 +20,15 @@ const AGES = ['Not set', '19', '22', '26', '34', '45', '58'];
 const STORE_KEY = 'dontgetfired.progress';
 const GAME_URL = 'https://mewhacks.github.io/dont-get-fired/';
 const BUDGET = ACO_DEFAULTS.ants * ACO_DEFAULTS.iterations;
+
+// A friend's "beat my score" link: ?beat=82&by=Hana&level=1&stage=intern. Anyone can edit a URL, so check every part.
+const challenge = (() => {
+  const q = new URLSearchParams(location.search);
+  const score = Number(q.get('beat') ?? NaN), level = Number(q.get('level') ?? 1), stage = q.get('stage');
+  if (!Number.isInteger(score) || score < 0 || score > 100) return null;
+  return { score, by: (q.get('by') || '').trim().slice(0, 24) || 'A friend',
+    level: LEVELS.find((l) => l.number === level) || LEVELS[0], stage: Object.hasOwn(DIFFICULTIES, stage) ? stage : 'intern' };
+})();
 
 const panel = document.getElementById('panel');
 const menu = document.getElementById('menu');
@@ -225,9 +235,10 @@ function showMenu(step = 'title') {
     preview(LEVELS.at(-1)); // the biggest office makes the best backdrop
     card = h('div', { class: 'menu-card hero' },
       h('h1', { class: 'logo' }, 'Dont', h('br'), 'Get', h('br'), 'Fired'),
-      h('p', { class: 'tagline' }, 'A career survival simulation'),
+      h('p', { class: 'tagline' }, challenge ? `${challenge.by} scored ${challenge.score}. Can you beat it?` : 'Would you survive 3 days at work?'),
       h('div', { class: 'menu-actions' },
-        pill('Start', () => toStep('stage'), { big: true, icon: 'arrow' }),
+        pill(challenge ? 'Accept the challenge' : 'Play now', quickPlay, { big: true, icon: 'arrow' }),
+        pill('Choose a level', () => toStep('stage'), { secondary: true, icon: 'house' }),
         pill('SDG 8: decent work', openSdg, { secondary: true, icon: 'globe' })),
       h('p', { class: 'fine' }, 'Everything here is fictional: the people, the review and the firing risk.'));
   } else if (step === 'stage') {
@@ -272,6 +283,13 @@ function showMenu(step = 'title') {
   menu.classList.toggle('hero', step === 'title');
   menu.replaceChildren(card);
   if (!modalOpen()) (card.querySelector('.tile[aria-pressed="true"]') || card.querySelector('button'))?.focus({ preventScroll: true });
+}
+
+// Straight into the first decision: no career, office or name screens. The name is asked when sharing.
+function quickPlay() {
+  game.difficulty = challenge?.stage || 'intern';
+  try { localStorage.setItem('dgf-tour', '1'); } catch { /* storage blocked */ }
+  startRun(challenge?.level || LEVELS[0]);
 }
 
 function toStep(step) {
@@ -506,35 +524,65 @@ function historyList(steps, changedFrom) {
 
 const ENDING_ICON = { 'Lone Wolf': 'user', 'Team Player': 'users', 'Clockwork': 'clock', 'Straight Talker': 'bell', 'Corner-Cutter': 'x' };
 
+function challengeUrl(score) {
+  const q = new URLSearchParams({ beat: Math.round(score), level: game.level.number, stage: game.difficulty });
+  if (game.named) q.set('by', game.name);
+  return `${GAME_URL}?${q}`;
+}
+
 function openShare(score, verdict, e) {
   const trust = game.live.state.trust;
   const best = trust.indexOf(Math.max(...trust));
-  const card = drawCard({ name: game.name, level: game.level.number, stage: game.profile.difficulty.label,
-    score, verdict, archetype: e.archetype, blurb: BLURB[e.archetype], liked: e.liked, disliked: e.disliked,
-    ally: { name: castName(best), trust: trust[best] } });
-  const url = card.toDataURL('image/png');
   const fileName = 'dontgetfired-wrapped.png';
-  let file = null; // made ahead of the click: the share sheet only opens straight from a tap
-  card.toBlob((blob) => { file = new File([blob], fileName, { type: 'image/png' }); });
+  let url, link, file = null;
+  const img = h('img', { class: 'wrapped', alt: `${e.archetype}, ${Math.round(score)} out of 100, ${verdict}` });
   const note = h('p', { class: 'muted', role: 'status' });
+  const download = h('a', { class: 'pill secondary', download: fileName, title: 'Download image', 'aria-label': 'Download image' }, icon('download'));
+  const linkedin = h('a', { class: 'pill share-in', target: '_blank', rel: 'noopener' }, icon('linkedin'), 'LinkedIn');
+  const refresh = () => {
+    const card = drawCard({ name: game.named ? game.name : 'New hire', level: game.level.number, stage: game.profile.difficulty.label,
+      score, verdict, archetype: e.archetype, blurb: BLURB[e.archetype], liked: e.liked, disliked: e.disliked,
+      ally: { name: castName(best), trust: trust[best] } });
+    url = card.toDataURL('image/png');
+    link = challengeUrl(score);
+    img.src = url; download.href = url;
+    linkedin.href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`;
+    file = null; // made ahead of the click: the share sheet only opens straight from a tap
+    card.toBlob((blob) => { file = new File([blob], fileName, { type: 'image/png' }); });
+  };
   const save = () => h('a', { href: url, download: fileName }).click();
   // Phones: hand the image to the system share sheet. Elsewhere: save it and say where to upload it.
   const shareTo = (app) => (event) => {
     if (file && navigator.canShare?.({ files: [file] })) {
       event.preventDefault();
-      navigator.share({ files: [file], text: `Can you keep your job? ${GAME_URL}` }).catch(() => {});
+      navigator.share({ files: [file], text: `Can you beat my score? ${link}` }).catch(() => {});
       return;
     }
     save();
     note.textContent = `Image saved. Attach it to your ${app} post.`;
   };
+  linkedin.addEventListener('click', shareTo('LinkedIn'));
+  const name = h('input', { type: 'text', id: 'share-name', maxlength: '24', autocomplete: 'off', placeholder: 'Your name', value: game.named ? game.name : '',
+    onchange: (ev) => {
+      const v = ev.target.value.trim();
+      game.named = !!v;
+      game.name = v || 'Alex';
+      try { if (v) localStorage.setItem('dgf-player', JSON.stringify({ name: v, age: game.age })); else localStorage.removeItem('dgf-player'); } catch { /* storage blocked */ }
+      refresh(); renderHud();
+    } });
+  const copy = h('button', { class: 'pill secondary', type: 'button', onclick: async () => {
+    try { await navigator.clipboard.writeText(link); note.textContent = 'Challenge link copied. Paste it in your post or a comment.'; }
+    catch { note.textContent = link; }
+  } }, 'Copy "beat my score" link');
+  refresh();
   openModal({ title: 'Your week, wrapped', narrow: true, build(body) {
     body.append(
-      h('img', { class: 'wrapped', src: url, alt: `${game.name}: ${e.archetype}, ${Math.round(score)} out of 100, ${verdict}` }),
+      h('div', { class: 'field' }, h('label', { for: 'share-name' }, 'Name on your card'), name),
+      img,
       h('div', { class: 'share-row' },
         h('button', { class: 'pill share-ig', type: 'button', onclick: shareTo('Instagram') }, icon('instagram'), 'Instagram'),
-        h('a', { class: 'pill share-in', href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(GAME_URL)}`, target: '_blank', rel: 'noopener', onclick: shareTo('LinkedIn') }, icon('linkedin'), 'LinkedIn'),
-        h('a', { class: 'pill secondary', href: url, download: fileName, title: 'Download image', 'aria-label': 'Download image' }, icon('download'))),
+        linkedin, download),
+      h('div', { class: 'share-row' }, copy),
       note);
   } });
 }
@@ -615,6 +663,9 @@ function showResults() {
         ? (nextLevel ? `You kept your job. Level ${nextLevel.number} is open.` : 'You kept your job on the hardest floor.')
         : 'In the Routine trial this week ends with a fictional dismissal. Replay it, or see a better week.'),
       h('div', { class: 'row' }, h('span', { class: 'score-big' }, fmt(routine.score)), h('span', { class: 'muted' }, 'score out of 100')),
+      challenge && challenge.level === game.level && h('p', {}, h('strong', {}, Math.round(routine.score) > challenge.score
+        ? `You beat ${challenge.by}'s ${challenge.score}!`
+        : `${challenge.by} still leads with ${challenge.score}. Play again?`)),
       endingCard(result),
       h('div', { class: 'row end' },
         pill('See a better week', openCompare, { secondary: true, icon: 'chart' }),
@@ -633,6 +684,7 @@ function showResults() {
         h('tbody', {}, routine.days.map((d, i) => h('tr', {}, h('th', { scope: 'row' }, `Day ${i + 1}`), [d.C, d.A, d.W, d.score].map((v) => h('td', {}, fmt(v))))))),
       h('h3', {}, 'Every decision and what it did'),
       historyList(game.live.steps)));
+  if (!reducedMotion) playCutscene(routine.verdict, game.level.cast, () => openShare(routine.score, routine.verdict, ending(game.profile, game.plan)));
 }
 
 // ---------- modals: People, SDG 8, leave ----------

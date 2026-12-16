@@ -30,10 +30,10 @@ export default {
   ],
   days: [
     { slots: [
-      clockIn(1, 'It is your first morning and the badge desk queue stretches across the lobby. How do you get upstairs?'),
+      clockIn(1, 'Day one. It is 8:58 and the lift queue wraps around the lobby. How do you get upstairs?'),
       { id: 'd1s2', type: 'task', room: 'openOffice', with: ['rowan', 'kiran'],
-        title: 'Onboarding intake tray',
-        situation: 'A tall stack of unlogged forms sits beside your monitor while your login finishes loading. How do you handle the tray?',
+        title: 'Just a quick one',
+        situation: 'Your laptop is still updating when Rowan drops a huge stack of forms on your desk: "Just a quick one."',
         choices: [
           { id: 'd1s2a', label: 'Clear the entire tray solo', time: 4, energy: 3, work: 6, late: 0, trust: { rowan: 11, kiran: 4 },
             outcome: 'Every form is stamped before dusk, and Rowan marks your first day as productive.' },
@@ -44,10 +44,10 @@ export default {
         ] }
     ] },
     { slots: [
-      clockIn(2, 'Courier vans block the front kerb and the lift lobby is packed. How do you start day two?'),
+      clockIn(2, 'Your bus is stuck behind a delivery van and your phone is at 4 percent. How do you start day two?'),
       { id: 'd2s2', type: 'task', room: 'openOffice', with: ['rowan', 'kiran'],
-        title: 'Archive box migration',
-        situation: 'A crate of mislabelled paper files needs digitising before the afternoon courier pickup. What is your plan?',
+        title: 'The last-minute favour',
+        situation: 'Rowan: "Can this whole crate of files go out today?" The courier arrives at five. What is your plan?',
         choices: [
           { id: 'd2s2a', label: 'Digitise the whole crate end to end', time: 4, energy: 3, work: 7, late: 0, trust: { rowan: 11, kiran: 4 },
             outcome: 'The full crate leaves with the courier and Rowan ticks off the migration list.' },
@@ -58,10 +58,10 @@ export default {
         ] }
     ] },
     { slots: [
-      clockIn(3, 'Probation check-out morning arrives with rain slowing the street outside. How do you clock in?'),
+      clockIn(3, 'Probation review day. It is pouring and you left your umbrella on the train. How do you clock in?'),
       { id: 'd3s2', type: 'task', room: 'openOffice', with: ['rowan', 'kiran'],
-        title: 'Probation docket check-out',
-        situation: 'One numbered docket does not match the weekly ledger ahead of Rowan\'s afternoon review. How far do you dig?',
+        title: 'The number that does not add up',
+        situation: 'Rowan checks the ledger in an hour. One number is wrong, and it might be your fault. How far do you dig?',
         choices: [
           { id: 'd3s2a', label: 'Reconcile the full ledger line by line', time: 4, energy: 3, work: 7, late: 0, trust: { rowan: 12, kiran: 5 },
             outcome: 'You trace the stray docket to an old batch and close the ledger without errors.' },
