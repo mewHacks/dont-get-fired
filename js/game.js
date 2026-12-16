@@ -172,7 +172,7 @@ function fitWorld() {
       // on the left under Job security, above the box, and does not push the office aside.
       top = Math.round(Math.max(hud.getBoundingClientRect().bottom, dock.getBoundingClientRect().bottom) + 12);
       if (!notes.hidden) {
-        const at = Math.round(job.bottom + 10);
+        const at = Math.round(Math.max(job.bottom, hud.querySelector('.who')?.getBoundingClientRect().bottom || 0) + 18);
         notes.style.top = `${at}px`;
         notes.style.maxHeight = `${Math.max(120, window.innerHeight - at - below - 16)}px`;
       }
@@ -500,12 +500,11 @@ function peopleStrip(ids) {
 // What the rest of today will ask for, so this choice can be weighed against it.
 function comingUp(i) {
   const entry = game.profile.slots[i];
-  const rest = game.profile.slots.slice(i + 1).filter((e) => e.day === entry.day);
-  if (!rest.length) return 'Last decision today. Time and energy left over are not saved for tomorrow.';
-  return 'Later today: ' + rest.map((e) => {
-    const t = Math.max(...e.choices.map((c) => c.time)), en = Math.max(...e.choices.map((c) => c.energy));
-    return `${e.slot.title} (up to ${t} time, ${en} energy)`;
-  }).join('; ') + '.';
+  const next = game.profile.slots.slice(i + 1).find((e) => e.day === entry.day);
+  if (!next) return [icon('calendar', 's16'), h('span', {}, 'Last decision today')];
+  const most = (kind) => Math.max(...next.choices.map((c) => c[kind]));
+  return [icon('calendar', 's16'), h('span', {}, `Next: ${next.slot.title}`),
+    h('span', { class: 'ahead-cost', title: 'The most it can cost' }, icon('clock', 's16'), String(most('time')), icon('zap', 's16'), String(most('energy')))];
 }
 
 // ---------- dialogue ----------
@@ -581,8 +580,8 @@ function playLines(lines, done, { instant = false } = {}) {
 }
 
 const COACH = [
-  `Pick one option. Each spends today's time and energy. Keep Job security above ${WARNING_AT} for three days and you keep the job.`,
-  'Trust carries over to tomorrow. Time and energy refill every morning, and work is counted per day.'
+  `Pick one. Keep Job security above ${WARNING_AT} for 3 days.`,
+  'Trust carries over. Time and energy refill daily.'
 ];
 
 function showDecision(i) {
@@ -620,8 +619,10 @@ function showDecision(i) {
 
   // The run opens with what you already know about the bosses, even if none of them is in the room.
   const clues = i === 0 && game.level.cast.map((p, n) => {
-    const kn = game.known[n];
-    return kn.like ? `${p.name} likes ${PHRASE.like[kn.like]}` : kn.dislike ? `${p.name} dislikes ${PHRASE.dislike[kn.dislike]}` : null;
+    const { like, dislike } = game.known[n];
+    if (!like && !dislike) return null;
+    return h('div', { class: 'clue' }, h('strong', {}, p.name),
+      like ? chip(PHRASE.like[like], 'good', 'heart') : chip(PHRASE.dislike[dislike], 'bad', 'alert'));
   }).filter(Boolean);
   const hint = game.coach && COACH[i];
   if (game.coach && i >= COACH.length - 1) { game.coach = i === COACH.length - 1; try { localStorage.setItem('dgf-tour', '1'); } catch { /* hints repeat next visit */ } }
@@ -636,6 +637,8 @@ function showDecision(i) {
   const reveal = () => {
     heard.add(key);
     rest.hidden = false;
+    // Phone: the tips drop over the office while lines play, then fold away to make room for the options.
+    if (window.matchMedia('(max-width: 860px)').matches && notes.classList.contains('open')) notes.querySelector('.notes-head')?.click();
     // Focus stays on the conversation: a player tapping Space through the lines must not pick option A by accident.
     renderHud(); // that automatic focus must not show a cost before the player has pointed at anything
     fitWorld();
@@ -647,10 +650,10 @@ function showDecision(i) {
     h('p', { class: 'eyebrow' }, where),
     h('h2', {}, slot.title),
     hint && h('p', { class: 'coach' }, icon('help', 's16'), hint),
-    clues && clues.length > 0 && h('p', { class: 'clue' }, icon('users', 's16'), `First impression: ${clues.join('. ')}.`),
+    clues || null,
     peopleStrip(slot.with || []),
-    h('p', { class: 'ahead' }, icon('calendar', 's16'), comingUp(i))
-  ], { open: !!hint });
+    h('p', { class: 'ahead' }, comingUp(i))
+  ], { open: !!hint && (rest.hidden || !window.matchMedia('(max-width: 860px)').matches) });
   if (rest.hidden) box.focus({ preventScroll: true }); else buttons.find((b) => !b.disabled)?.focus({ preventScroll: true });
   renderHud();
   tagTrust(slot.with || []);

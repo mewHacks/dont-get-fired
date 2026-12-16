@@ -892,3 +892,14 @@ body:not([data-mode="play"]) .notes { display: none; }
 .menu-more { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .menu-card.hero .menu-more { justify-content: flex-start; }
 .menu-actions .menu-more .pill { width: auto; font-size: 14px; padding: 8px 14px; }
+
+/* notes card: more air, fewer words */
+.notes-body { padding: 18px; gap: 14px; }
+.notes-body .eyebrow + h2 { margin-top: -10px; }
+.notes .coach { padding: 10px 12px; font-weight: 500; line-height: 1.45; }
+.notes .clue { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--text); }
+.notes .ahead { align-items: center; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--edge); line-height: 1.4; }
+.ahead-cost { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; font-weight: 700; }
+.ahead-cost .ico + .ico, .ahead-cost .ico:not(:first-child) { margin-left: 6px; }
+@media (max-width: 860px) { .notes-body { padding: 12px; gap: 10px; } .notes-body .eyebrow + h2 { margin-top: 0; } }
+.talk-card > *, .talk-card .after-talk > * { flex: none; } /* short phones scroll the box instead of squashing the line */
