@@ -8,7 +8,7 @@ const STEPS = [
   { sel: '.choices', title: 'Make a decision', text: 'Pick one option, or press A, B or C. Each shows what it costs in time and energy and what it gives: work done, and whose trust goes up or down.' },
   { sel: '.meters', title: 'Time, energy and work', text: 'Time and energy refill every morning. The briefcase shows work done today against today\'s target. The Notes card shows what is still to come today.' },
   { sel: '.notes', title: 'Notes', text: 'Who is here, their trust in you and what you know about them; after a choice, exactly what changed. Each person secretly likes one style and dislikes another: watch reactions to learn them. On a phone, tap the strip to open it.' },
-  { sel: '[data-nav="people"]', title: 'Check on people', text: 'The People panel lists what you have learned about everyone. You can also point at or tap a character in the office.' },
+  { sel: '[data-nav="people"]', title: 'Who is who', text: 'This button opens the office chart and what you have learned about everyone. You can also point at or tap a character in the office.' },
   { title: 'Your ending', text: 'At the end of the week you get a verdict (Retained, Warning or Fired) and an ending based on how you played. Replay with the same people to use what you learned, or see a better week.' }
 ];
 

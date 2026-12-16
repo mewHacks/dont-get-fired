@@ -458,6 +458,7 @@ function startRun(level, { keepPeople = false } = {}) {
   draw(() => { renderer.loadLevel(level, { name: game.name }); renderer.setIdle(true); });
   renderHud(); updateNav();
   enterSlot(0);
+  if (!keepPeople) openPeople(true); // meet the office before the first decision
 }
 
 // The decision shows at once; the walk to the room plays behind it and never blocks the game.
@@ -992,10 +993,30 @@ function showResults() {
 
 // ---------- modals: People, SDG 8, leave ----------
 
-function openPeople() {
+// Who is who: bosses by seniority on top, then you and your teammates.
+function orgChart(trust) {
+  const cast = game.level.cast;
+  const rank = (p) => (/Big Boss|Director/.test(p.title) ? 0 : /Manager/.test(p.title) ? 1 : 2);
+  const node = (p) => {
+    const i = cast.indexOf(p), kn = game.known[i];
+    return h('li', { class: 'org-node' }, portrait(cast, i), h('strong', {}, p.name), h('span', { class: 'muted' }, p.title),
+      h('span', { class: `org-trust ${mood(trust[i])}`, title: 'Trust out of 100' }, `Trust ${trust[i]}`,
+        kn.like && h('span', { title: `Likes ${PHRASE.like[kn.like]}` }, icon('heart', 's16')),
+        kn.dislike && h('span', { title: `Dislikes ${PHRASE.dislike[kn.dislike]}` }, icon('alert', 's16'))));
+  };
+  const you = h('li', { class: 'org-node you' }, h('span', { class: 'avatar', 'aria-hidden': 'true' }, game.name[0]), h('strong', {}, game.name), h('span', { class: 'muted' }, 'You'));
+  const bosses = [0, 1, 2].map((r) => cast.filter((p) => p.kind === 'boss' && rank(p) === r).map(node)).filter((row) => row.length);
+  return h('div', { class: 'org', role: 'group', 'aria-label': 'Organisation chart, most senior first' },
+    [...bosses, [you, ...cast.filter((p) => p.kind !== 'boss').map(node)]].map((row) => h('ul', { class: 'org-tier' }, row)));
+}
+
+// intro: the first look when an office starts shows the chart alone; later it is chart plus details.
+function openPeople(intro = false) {
   if (!game.profile) return;
   const trust = game.live.state.trust;
-  openModal({ title: 'People', narrow: true, build(body) {
+  openModal({ title: intro ? 'Meet your office' : 'Who is who', build(body, modal) {
+    body.append(h('p', { class: 'muted' }, 'Bosses on top, your team below. Open this any time with the people button.'), orgChart(trust));
+    if (intro) { body.append(pill('Got it', () => modal.close())); return; }
     body.append(
       h('ul', { class: 'people' }, game.level.cast.map((p, i) => h('li', {},
         portrait(game.level.cast, i),
@@ -1244,7 +1265,7 @@ hydrateIcons();
 document.getElementById('dock').addEventListener('click', (e) => {
   const btn = e.target.closest('[data-nav]');
   if (!btn || btn.disabled) return;
-  ({ levels: leaveToLevels, people: openPeople, sound: toggleSound, help: startTour })[btn.dataset.nav]();
+  ({ levels: leaveToLevels, people: () => openPeople(), sound: toggleSound, help: startTour })[btn.dataset.nav]();
 });
 // Keyboard shortcuts in a decision: A/B/C or 1/2/3 pick an option at once.
 document.addEventListener('keydown', (e) => {

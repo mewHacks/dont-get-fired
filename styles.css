@@ -907,3 +907,16 @@ body:not([data-mode="play"]) .notes { display: none; }
 /* 3D unavailable or interrupted: a still picture of the office */
 .world.no3d { background: var(--li-blue) url(assets/office.jpg) center / contain no-repeat; }
 .world.no3d canvas, .world.no3d .world-overlay { visibility: hidden; }
+
+/* office chart */
+.org { display: grid; gap: 18px; }
+.modal .org + .pill { display: flex; width: fit-content; margin: 16px auto 0; }
+.org-tier { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; position: relative; }
+.org-tier + .org-tier::before { content: ''; position: absolute; top: -18px; left: 50%; width: 2px; height: 18px; background: var(--li-blue); }
+.org-node { width: 108px; display: grid; justify-items: center; align-content: start; gap: 2px; text-align: center; padding: 8px 4px; border: 2px solid var(--edge); border-radius: 14px; font-size: 13px; line-height: 1.25; }
+.org-node .muted { font-size: 11px; }
+.org-node .portrait { width: 40px; height: 46px; }
+.org-node .avatar { width: 40px; height: 46px; display: grid; place-items: center; border-radius: 12px; background: var(--li-blue); color: #fff; font-size: 18px; }
+.org-node.you { background: #FFE9A8; }
+.org-trust { display: flex; gap: 3px; align-items: center; font-weight: 700; font-size: 12px; }
+.org-trust.good { color: var(--green-text); } .org-trust.bad { color: var(--bad); }
