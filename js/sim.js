@@ -34,8 +34,9 @@ export function verdict(score) {
 export const STYLE_BY_TYPE = { clockIn: ['prompt', 'upfront', 'late'], meeting: ['prompt', 'upfront', 'late'], task: ['solo', 'team', 'skip'] };
 export const styleOf = (type, k) => STYLE_BY_TYPE[type][k];
 export const LIKES = ['prompt', 'upfront', 'solo', 'team'];
-export const DISLIKES = ['late', 'skip', 'solo'];
-export const PREF_BONUS = 6;
+// Every style except being on time can annoy someone, so no button is always safe.
+export const DISLIKES = ['late', 'skip', 'solo', 'upfront', 'team'];
+export const PREF_BONUS = 10;
 
 // Hidden per-person preferences, rolled once per run. rng returns [0, 1).
 export function rollPrefs(level, rng) {

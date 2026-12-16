@@ -1,5 +1,9 @@
 import * as THREE from '../../vendor/three.module.min.js';
 
+// Moves the office up or down on screen, in CSS pixels, without changing its size.
+// Positive moves it down, negative moves it up. 0 centres it in the space above the decision box.
+export const OFFICE_Y_OFFSET = 0;
+
 export function release(root) {
   root.removeFromParent();
   root.traverse(node => {
@@ -60,9 +64,9 @@ export function createView(canvas) {
   const point = new THREE.Vector3();
   let w = 1, h = 1, width, height;
   // Space covered by UI (px). The office is centred in what is left, so the canvas can stay full screen.
-  const inset = { r: 0, b: 0 };
+  const inset = { r: 0, b: 0, t: 0, l: 0 };
   let insetAnim = 0;
-  function setInset(r, b, animate = true) {
+  function setInset(r, b, animate = true, top = 0, left = 0) {
     cancelAnimationFrame(insetAnim);
     const from = { ...inset }, start = performance.now(), ms = 700;
     const step = (now) => {
@@ -70,6 +74,8 @@ export function createView(canvas) {
       const e = 1 - Math.pow(1 - t, 3);
       inset.r = from.r + (r - from.r) * e;
       inset.b = from.b + (b - from.b) * e;
+      inset.t = from.t + (top - from.t) * e;
+      inset.l = from.l + (left - from.l) * e;
       fit();
       draw();
       if (t < 1) insetAnim = requestAnimationFrame(step);
@@ -92,20 +98,33 @@ export function createView(canvas) {
     fit();
   }
   function fit() {
-    const aw = Math.max(1, width - inset.r), ah = Math.max(1, height - inset.b);
+    const aw = Math.max(1, width - inset.r - inset.l), ah = Math.max(1, height - inset.b - inset.t);
     // At equal XYZ viewing angles, the slab projects to these two spans.
     const half = .54 * Math.max((w + h) / Math.sqrt(6) + 2.3,
       ((w + h) / Math.sqrt(2) + .6) * ah / aw);
     const unit = 2 * half / ah; // world units per pixel
-    camera.left = -aw / 2 * unit;
+    camera.left = -(aw / 2 + inset.l) * unit;
     camera.right = camera.left + width * unit;
-    camera.top = ah / 2 * unit;
+    camera.top = (ah / 2 + inset.t + OFFICE_Y_OFFSET) * unit; // OFFICE_Y_OFFSET is a pure shift: the office keeps its size
     camera.bottom = camera.top - height * unit;
     const center = new THREE.Vector3(w / 2, .35, h / 2);
     camera.position.copy(center).addScalar(30);
     camera.lookAt(center);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+    // The office does not look centred on its middle point: the back walls rise above it and the slab
+    // hangs below. Centre what is drawn instead: project the corners of the slab and the back walls,
+    // then shift the view so their box sits in the middle of the free space.
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const x of [0, w]) for (const z of [0, h]) for (const y of [-.75, 1.61]) {
+      const p = new THREE.Vector3(x, y, z).project(camera);
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+    }
+    const dx = ((x0 + x1) / 2 + 1) / 2 * width - (inset.l + aw / 2); // CSS px the office sits right of centre
+    const dy = (1 - (y0 + y1) / 2) / 2 * height - (inset.t + ah / 2); // CSS px it sits below centre
+    camera.left += dx * unit; camera.right += dx * unit;
+    camera.top -= dy * unit; camera.bottom -= dy * unit;
+    camera.updateProjectionMatrix();
     sun.target.position.copy(center);
     sun.position.copy(center).add(new THREE.Vector3(5, 15, 9));
     const radius = Math.hypot(w, h) / 2 + 1;

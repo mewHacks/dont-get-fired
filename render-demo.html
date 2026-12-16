@@ -10,7 +10,7 @@
   section { position: relative; height: min(65vh, 600px); background: #0a66c2; overflow: hidden; }
   section.small { width: min(390px, 100%); height: 300px; margin: auto; }
   canvas { width: 100%; height: 100%; display: block; }
-  #overlay { position: absolute; inset: 0; }
+  #overlay { position: absolute; inset: 0; pointer-events: none; }
   header, nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; }
   output { margin-left: auto; }
   button { padding: 6px 10px; }
@@ -53,6 +53,15 @@
   button('Highlight meeting', () => renderer.setHighlight('meetingRoom'));
   button('Clear highlight', () => renderer.setHighlight(null));
   button('Speak', () => renderer.showBubble('player', 'Ready for the meeting?'));
+  button('Show trust', () => level.cast.forEach(p => renderer.setTrust(p.id, p.startTrust)));
+  button('Clear trust', () => level.cast.forEach(p => renderer.setTrust(p.id, null)));
+  button('Hop', () => renderer.react('player', 'good'));
+  button('Shake', () => renderer.react('player', 'bad'));
+  button('All busy', () => renderer.setBusy(ids));
+  button('Clear busy', () => renderer.setBusy([]));
+  button('Report taps', () => renderer.onTap((id, x, y) => {
+    output.textContent = (id ?? 'No actor') + ' at ' + Math.round(x) + ', ' + Math.round(y);
+  }));
   button('Idle on', () => renderer.setIdle(true));
   button('Idle off', () => renderer.setIdle(false));
   button('Resize / phone', () => {

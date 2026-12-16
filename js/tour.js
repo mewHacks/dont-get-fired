@@ -2,12 +2,14 @@
 import { h, icon } from './ui.js';
 
 const STEPS = [
-  { title: 'Welcome to DontGetFired', text: 'Survive a three-day working week. Each day you make a few decisions. Keep people\'s trust high, turn up on time and get work done, and you keep your job. Start by choosing a career stage and an office.' },
-  { sel: '.choices', title: 'Make a decision', text: 'Pick one of the options, or press A, B or C. Each one costs time and energy, and has a style tag such as On time, Heads-up, Solo or Team up.' },
-  { sel: '.plate.meters', title: 'Watch your time and energy', text: 'You get a fresh supply every morning. Hover over an option to see what it would spend on these meters before you pick it.' },
-  { sel: '.crew', title: 'Read the room', text: 'These are the people involved. The bar is their trust in you. Each person secretly likes and dislikes certain styles. Watch how they react to learn what they want.' },
-  { sel: '[data-nav="people"]', title: 'Check on people', text: 'The People panel lists what you have learned about everyone. You can also hover over a character in the office to see their trust.' },
-  { title: 'Your ending', text: 'At the end of the week you get a verdict (Retained, Warning or Fired) and an ending based on how you played, plus everyone\'s real likes and dislikes. Share your result card, see a better week, or replay to try a different style. Good luck!' }
+  { title: 'How to play', text: 'Survive a three-day working week. Each day you make a few decisions. Keep people\'s trust high, turn up on time and get the work done, and you keep your job.' },
+  { sel: '.job', title: 'Job security', text: 'This is the number that decides your ending. Finish the week below 55 and you are fired. 70 or more is safe. It moves after every decision.' },
+  { sel: '.talk', title: 'Follow the conversation', text: 'Each decision opens with a short conversation. Tap it, or press Space, for the next line. Skip jumps straight to the options.' },
+  { sel: '.choices', title: 'Make a decision', text: 'Pick one option, or press A, B or C. Each shows what it costs in time and energy and what it gives: work done, and whose trust goes up or down.' },
+  { sel: '.meters', title: 'Time, energy and work', text: 'Time and energy refill every morning. The briefcase shows work done today against today\'s target. The Notes card shows what is still to come today.' },
+  { sel: '.notes', title: 'Notes', text: 'Who is here, their trust in you and what you know about them; after a choice, exactly what changed. Each person secretly likes one style and dislikes another: watch reactions to learn them. On a phone, tap the strip to open it.' },
+  { sel: '[data-nav="people"]', title: 'Check on people', text: 'The People panel lists what you have learned about everyone. You can also point at or tap a character in the office.' },
+  { title: 'Your ending', text: 'At the end of the week you get a verdict (Retained, Warning or Fired) and an ending based on how you played. Replay with the same people to use what you learned, or see a better week.' }
 ];
 
 const visible = (el) => el && el.getClientRects().length > 0 && !el.disabled;

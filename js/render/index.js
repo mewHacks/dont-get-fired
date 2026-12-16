@@ -63,6 +63,35 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
     actor.expires = performance.now() + ms;
   }
 
+  function setTrust(id, value) {
+    const actor = actors.get(id);
+    if (!actor) return unknown(id);
+    if (value == null) {
+      actor.meter?.remove();
+      actor.meter = null;
+      return;
+    }
+    if (!actor.meter) {
+      actor.meter = document.createElement('span');
+      actor.meter.className = 'dgf-trust';
+      actor.meter.setAttribute('role', 'meter');
+      actor.meter.setAttribute('aria-label', 'Trust');
+      actor.label.append(actor.meter);
+    }
+    const meter = actor.meter;
+    meter.dataset.tone = value >= 65 ? 'good' : value < 40 ? 'bad' : 'warn';
+    meter.style.setProperty('--trust', value + '%');
+    meter.textContent = Math.round(value);
+    meter.setAttribute('aria-valuenow', value);
+  }
+
+  function react(id, tone) {
+    if (reducedMotion) return;
+    const actor = actors.get(id);
+    if (!actor) return unknown(id);
+    actor.reaction = { tone, start: performance.now() };
+  }
+
   // Floating number or word that rises from an actor's head (trust changes, reactions).
   function popText(id, text, tone = 'good', ms = 1400) {
     const actor = actors.get(id);
@@ -129,21 +158,34 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
     }));
   }
 
+  function recallVisitor(actor) {
+    if (actor.visit && !actor.visit.returning) walk(actor, actor.home, { returning: true });
+  }
+
+  function setBusy(ids) {
+    for (const actor of actors.values()) actor.busy = false;
+    for (const id of ids) {
+      const actor = actors.get(id);
+      if (!actor) { unknown(id); continue; }
+      actor.busy = true;
+      recallVisitor(actor);
+    }
+  }
+
   function setIdle(on) {
     idle = on;
     nextVisit = performance.now() + 5000;
-    if (!on) for (const actor of actors.values()) {
-      if (actor.visit && !actor.visit.returning) walk(actor, actor.home, { returning: true });
-    }
+    if (!on) actors.forEach(recallVisitor);
   }
 
   function visit(now) {
     nextVisit = now + 4500 + Math.random() * 3500;
     const cast = [...actors.values()].filter(a => a.id !== 'player');
     if (cast.filter(a => a.visit).length >= 2) return;
-    const actor = pick(cast.filter(a => !a.visit && !a.route.length && a.cell === a.home));
+    const available = cast.filter(a => !a.busy && a.cell === a.home);
+    const actor = pick(available.filter(a => !a.visit && !a.route.length));
     if (!actor) return;
-    const friend = pick(cast.filter(a => a !== actor && a.kind === 'colleague' && a.cell === a.home));
+    const friend = pick(available.filter(a => a !== actor && a.kind === 'colleague'));
     const destinations = [...layout.rooms.values()].map(room => ({ room, x: room.x, z: room.z }));
     if (friend) destinations.push({ room: layout.rooms.get(friend.home.room), x: friend.home.x, z: friend.home.z });
     const { room, x, z } = pick(destinations);
@@ -184,12 +226,21 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
       const bob = .052 * (next ? step % 2 : idleStep);
       if (body.position.y !== bob) dirty = true;
       body.position.y = bob;
+      if (actor.reaction) {
+        const { tone, start } = actor.reaction;
+        const t = (now - start) / 500;
+        dirty = true;
+        body.rotation.z = 0;
+        if (t >= 1) actor.reaction = null;
+        else if (tone === 'good') group.position.y += .22 * Math.abs(Math.sin(2 * Math.PI * t));
+        else if (tone === 'bad') body.rotation.z = .24 * Math.sin(6 * Math.PI * t) * (1 - t);
+      }
     }
     if (actor.visit?.returning && !next) actor.visit = null;
     if (actor.visit && !next) {
       if (!actor.visit.pauseUntil) {
         actor.visit.pauseUntil = now + 2700;
-        showBubble(actor.id, pick(barks), 2100);
+        if (!actor.bubble) showBubble(actor.id, pick(barks), 2100);
       } else if (now >= actor.visit.pauseUntil) walk(actor, actor.home, { returning: true });
     }
     if (actor.bubble && now >= actor.expires) {
@@ -213,10 +264,9 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
   }
   frame = requestAnimationFrame(tick);
 
-  // Hover: the actor whose body is nearest the pointer (within ~40px) is reported to the game.
-  let hoverCb = null, hovered = null;
-  function onPointer(e) {
-    if (!hoverCb || !layout) return;
+  // Hover and tap share the same 40px radius around each projected body.
+  let hoverCb = null, tapCb = null, hovered = null;
+  function actorAt(e) {
     const rect = canvas.getBoundingClientRect();
     const px = e.clientX - rect.left, py = e.clientY - rect.top;
     let best = null, bestD = 40;
@@ -225,18 +275,31 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
       const d = Math.hypot(a.screen[0] - px, a.screen[1] + 34 - py);
       if (d < bestD) { best = a; bestD = d; }
     }
-    const id = best ? best.id : null;
+    return best ? best.id : null;
+  }
+  function onPointer(e) {
+    if (!hoverCb || !layout) return;
+    const id = actorAt(e);
     if (id !== hovered) { hovered = id; canvas.style.cursor = id ? 'pointer' : ''; }
     hoverCb(id, e.clientX, e.clientY);
   }
+  function onLeave() { hovered = null; hoverCb?.(null); }
+  function onClick(e) {
+    if (tapCb && layout) tapCb(actorAt(e), e.clientX, e.clientY);
+  }
   canvas.addEventListener('pointermove', onPointer);
-  canvas.addEventListener('pointerleave', () => { hovered = null; hoverCb?.(null); });
+  canvas.addEventListener('pointerleave', onLeave);
+  canvas.addEventListener('click', onClick);
   const onHover = (cb) => { hoverCb = cb; };
+  const onTap = (cb) => { tapCb = cb; };
 
   function dispose() {
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(frame);
+    canvas.removeEventListener('pointermove', onPointer);
+    canvas.removeEventListener('pointerleave', onLeave);
+    canvas.removeEventListener('click', onClick);
     clear();
     view.dispose();
   }
@@ -250,7 +313,9 @@ export function createRenderer({ canvas, overlay, reducedMotion = false }) {
     dirty = true;
   }
 
-  function setInset(r, b) { if (!disposed) view.setInset(r, b, !reducedMotion); }
+  // r, b and top: pixels of the screen covered by UI on the right, bottom and top.
+  function setInset(r, b, top = 0, left = 0) { if (!disposed) view.setInset(r, b, !reducedMotion, top, left); }
 
-  return { onHover, setInset, loadLevel, moveActor, gather, sendHome, setHighlight, showBubble, popText, setIdle, resize, dispose };
+  return { onHover, onTap, setInset, loadLevel, moveActor, gather, sendHome, setHighlight,
+    showBubble, popText, setTrust, react, setBusy, setIdle, resize, dispose };
 }
