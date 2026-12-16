@@ -618,3 +618,31 @@ body[data-mode="menu"] .menu-card { pointer-events: auto; }
 .res.energy .res-bar i { background: #F5A300; }
 .res em { position: absolute; right: -6px; bottom: -12px; padding: 1px 8px; border-radius: 99px; background: var(--bad); color: #fff; font: 800 13px var(--ui); }
 @media (max-width: 860px) { .res-bar { display: none; } .res { padding-right: 10px; } .hud .meters { gap: 18px; } .res.day .pips { display: none; } }
+
+/* phones */
+@media (max-width: 860px) {
+  :root { --sheet: 66dvh; }
+  .panel { overscroll-behavior: contain; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .panel > * { flex: none; }
+  /* Menu and People sit just above the sheet instead of underneath it */
+  body[data-mode="play"] .dock { bottom: calc(var(--sheet) + 8px); }
+  body[data-mode="menu"] .dgf-anchor { display: none; } /* name tags pile up on a small office */
+  .menu { padding-top: 70px; }
+  .mate { grid-template-columns: 44px 1fr; }
+  .mate .portrait { min-height: 56px; }
+  .mate .muted { display: none; }
+}
+@media (max-width: 480px) {
+  .hud .plate.who { display: none; }
+  .hud { justify-content: space-between; padding: 0 4px; }
+}
+@media (max-width: 860px) and (max-height: 700px) {
+  .menu-card.hero { gap: 8px; }
+  .menu-card.hero .logo { font-size: 44px; }
+  .menu-card.hero .fine { display: none; }
+}
+
+.share-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.share-row .pill { gap: 8px; min-height: 44px; padding: 8px 16px; }
+.pill.share-ig { background: linear-gradient(45deg, #F58529, #DD2A7B 55%, #8134AF); border-color: transparent; color: #fff; }
+.pill.share-in { background: #0A66C2; color: #fff; }

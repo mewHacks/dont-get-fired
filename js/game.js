@@ -17,6 +17,7 @@ const ROOM_NAMES = {
 };
 const AGES = ['Not set', '19', '22', '26', '34', '45', '58'];
 const STORE_KEY = 'dontgetfired.progress';
+const GAME_URL = 'https://mewhacks.github.io/dont-get-fired/';
 const BUDGET = ACO_DEFAULTS.ants * ACO_DEFAULTS.iterations;
 
 const panel = document.getElementById('panel');
@@ -112,7 +113,9 @@ function fitWorld() {
   const narrow = window.matchMedia('(max-width: 860px)').matches;
   const play = document.body.dataset.mode === 'play';
   const side = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side'), 10) || 430;
-  draw(() => renderer.setInset(play && !narrow ? side + 16 : 0, play && narrow ? Math.round(window.innerHeight * 0.56) : 0));
+  // On a phone the office sits in the top part: above the decision sheet, or above the menu.
+  const below = play ? panel.offsetHeight : window.innerHeight * 0.45;
+  draw(() => renderer.setInset(play && !narrow ? side + 16 : 0, narrow ? Math.round(below) : 0));
 }
 window.addEventListener('resize', () => { if (document.body.dataset.mode === 'play') fitWorld(); });
 
@@ -502,10 +505,29 @@ function openShare(score, verdict, e) {
     score, verdict, archetype: e.archetype, blurb: BLURB[e.archetype], liked: e.liked, disliked: e.disliked,
     ally: { name: castName(best), trust: trust[best] } });
   const url = card.toDataURL('image/png');
+  const fileName = 'dontgetfired-wrapped.png';
+  let file = null; // made ahead of the click: the share sheet only opens straight from a tap
+  card.toBlob((blob) => { file = new File([blob], fileName, { type: 'image/png' }); });
+  const note = h('p', { class: 'muted', role: 'status' });
+  const save = () => h('a', { href: url, download: fileName }).click();
+  // Phones: hand the image to the system share sheet. Elsewhere: save it and say where to upload it.
+  const shareTo = (app) => (event) => {
+    if (file && navigator.canShare?.({ files: [file] })) {
+      event.preventDefault();
+      navigator.share({ files: [file], text: `Can you keep your job? ${GAME_URL}` }).catch(() => {});
+      return;
+    }
+    save();
+    note.textContent = `Image saved. Attach it to your ${app} post.`;
+  };
   openModal({ title: 'Your week, wrapped', narrow: true, build(body) {
     body.append(
       h('img', { class: 'wrapped', src: url, alt: `${game.name}: ${e.archetype}, ${Math.round(score)} out of 100, ${verdict}` }),
-      h('div', { class: 'row end' }, h('a', { class: 'pill', href: url, download: 'dontgetfired-wrapped.png' }, 'Download image')));
+      h('div', { class: 'share-row' },
+        h('button', { class: 'pill share-ig', type: 'button', onclick: shareTo('Instagram') }, icon('instagram'), 'Instagram'),
+        h('a', { class: 'pill share-in', href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(GAME_URL)}`, target: '_blank', rel: 'noopener', onclick: shareTo('LinkedIn') }, icon('linkedin'), 'LinkedIn'),
+        h('a', { class: 'pill secondary', href: url, download: fileName, title: 'Download image', 'aria-label': 'Download image' }, icon('download'))),
+      note);
   } });
 }
 

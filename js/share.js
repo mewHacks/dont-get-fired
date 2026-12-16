@@ -1,16 +1,23 @@
-// Result poster, 1080 x 1350 (4:5): a soft card with a mascot whose mood follows the verdict.
+// Result poster, 1080 x 1350 (4:5): a soft card with a mascot per ending.
 // Drawn on a canvas, no libraries.
 const URL_TEXT = 'mewhacks.github.io/dont-get-fired';
 const FONT = '-apple-system, "Segoe UI", Roboto, sans-serif';
 const HAND = '"Bradley Hand", "Segoe Print", "Comic Sans MS", cursive';
+// Each ending has its own colour and mascot shape; the face and note follow the verdict.
+// shape = [number of bumps, how deep they are]
 const THEME = {
-  Retained: { page: '#E6F3E2', panel: '#DCF2D2', light: '#BDE8B0', dark: '#3F9B62', ink: '#14301F', note: ['you kept', 'your job!'] },
-  Warning: { page: '#FBF3D9', panel: '#FBEFC4', light: '#FBE28A', dark: '#D29A14', ink: '#3A2C08', note: ['phew, that', 'was close'] },
-  Fired: { page: '#E8E9FA', panel: '#E0E2FB', light: '#B4BCF8', dark: '#5461D6', ink: '#171B45', note: ['next week', 'will be better'] }
+  'Lone Wolf': { page: '#F1E8FB', panel: '#EBDDFB', light: '#D3B5F5', dark: '#7E46C9', ink: '#2A1448', shape: [3, 0.13] },
+  'Team Player': { page: '#E4F0FB', panel: '#D6E9FC', light: '#A8D0F8', dark: '#1F6FD0', ink: '#0B2545', shape: [8, 0.07] },
+  'Clockwork': { page: '#E6F3E2', panel: '#DCF2D2', light: '#BDE8B0', dark: '#3F9B62', ink: '#14301F', shape: [0, 0] },
+  'Straight Talker': { page: '#FBF3D9', panel: '#FBEFC4', light: '#FBE28A', dark: '#D29A14', ink: '#3A2C08', shape: [4, 0.11] },
+  'Corner-Cutter': { page: '#FCEBE6', panel: '#FCDFD7', light: '#F9B9A8', dark: '#D9593F', ink: '#45170D', shape: [5, 0.09] }
 };
+const NOTES = { Retained: ['you kept', 'your job!'], Warning: ['phew, that', 'was close'], Fired: ['next week', 'will be better'] };
 
 export function drawCard({ name, level, stage, score, verdict, archetype, blurb, liked, disliked, ally }) {
-  const t = THEME[verdict];
+  const t = THEME[archetype];
+  const note = NOTES[verdict];
+  const [bumps, depth] = t.shape;
   const c = document.createElement('canvas');
   c.width = 1080; c.height = 1350;
   const g = c.getContext('2d');
@@ -52,7 +59,7 @@ export function drawCard({ name, level, stage, score, verdict, archetype, blurb,
   const blob = (x, y, r, turn, fill) => {
     g.beginPath();
     for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.05) {
-      const k = r * (1 + 0.09 * Math.sin(5 * a + turn));
+      const k = r * (1 + depth * Math.sin(bumps * a + turn));
       g.lineTo(x + k * Math.cos(a) * 1.08, y + k * Math.sin(a) * 0.92);
     }
     g.fillStyle = fill; g.fill();
@@ -80,8 +87,8 @@ export function drawCard({ name, level, stage, score, verdict, archetype, blurb,
   tag(665, 310, 0.06, `${disliked} ✕`, disliked === 1 ? 'dislike tripped' : 'dislikes tripped');
   tag(135, 705, 0.04, ally.name, `closest ally · ${ally.trust}`);
 
-  text(t.note[0], 745, 755, 38, t.dark, 700, 260, 'center', HAND);
-  text(t.note[1], 745, 802, 38, t.dark, 700, 260, 'center', HAND);
+  text(note[0], 745, 755, 38, t.dark, 700, 260, 'center', HAND);
+  text(note[1], 745, 802, 38, t.dark, 700, 260, 'center', HAND);
   g.strokeStyle = t.dark; g.lineWidth = 4;
   g.beginPath(); g.moveTo(770, 710); g.quadraticCurveTo(775, 665, 725, 640);
   g.moveTo(725, 640); g.lineTo(752, 640); g.moveTo(725, 640); g.lineTo(735, 665); g.stroke();
