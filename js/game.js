@@ -168,13 +168,21 @@ function renderHud(cost = {}) {
     h('div', { class: 'plate who' },
       h('span', { class: 'avatar', 'aria-hidden': 'true' }, game.name.charAt(0).toUpperCase()),
       h('div', {}, h('div', { class: 'hud-name' }, game.name), h('div', { class: 'hud-role px' }, `${game.profile.difficulty.label} / LV ${game.level.number}`))),
-    h('div', { class: 'plate day' },
-      h('span', { class: 'px' }, `DAY ${day}/${game.profile.dayCount}`),
-      pips(inDay, perDay, 'slots', `${inDay} of ${perDay} decisions made today`, inDay)),
-    h('div', { class: 'plate meters' },
-      h('div', { class: 'meter' }, icon('clock', 's16'), h('span', { class: 'px' }, 'TIME'), pips(s.time, b.time, 'time', `Time ${s.time} of ${b.time}`, -1, cost.time || 0), h('span', { class: 'px' }, String(s.time))),
-      h('div', { class: 'meter' }, icon('zap', 's16'), h('span', { class: 'px' }, 'ENERGY'), pips(s.energy, b.energy, 'energy', `Energy ${s.energy} of ${b.energy}`, -1, cost.energy || 0), h('span', { class: 'px' }, String(s.energy))))
+    h('div', { class: 'res day', role: 'img', title: 'Day', 'aria-label': `Day ${day} of ${game.profile.dayCount}, ${inDay} of ${perDay} decisions made today` },
+      h('span', { class: 'res-ico' }, icon('calendar')),
+      h('strong', {}, `${day}/${game.profile.dayCount}`),
+      h('span', { class: 'pips slots', 'aria-hidden': 'true' }, Array.from({ length: perDay }, (_, i) => h('i', { class: i < inDay ? 'on' : i === inDay ? 'now' : '' })))),
+    h('div', { class: 'meters' }, resource('time', 'clock', 'Time', s.time, b.time, cost.time), resource('energy', 'zap', 'Energy', s.energy, b.energy, cost.energy))
   );
+}
+
+// A game-style counter: coloured icon, the number left, a fill bar, and what a hovered choice would take.
+function resource(kind, ico, label, left, max, spend) {
+  return h('div', { class: `res ${kind}`, role: 'img', title: label, 'aria-label': `${label} ${left} of ${max}` },
+    h('span', { class: 'res-ico' }, icon(ico)),
+    h('strong', {}, String(left)),
+    h('span', { class: 'res-bar' }, h('i', { style: `width:${(100 * left) / max}%` })),
+    spend > 0 && h('em', {}, `-${spend}`));
 }
 
 function updateNav() {
