@@ -88,3 +88,21 @@ for (const level of LEVELS) {
     console.log(`${level.id}: ${report.join(' | ')}`);
   });
 }
+
+// Dialogue: every decision opens with a short scene and every choice has a reply (docs/levels.md).
+for (const level of LEVELS) {
+  test(`${level.id}: dialogue`, () => {
+    const speakers = new Set([...level.cast.map((p) => p.id), 'you', 'narrator']);
+    const check = (lines, min, max, where) => {
+      assert.ok(Array.isArray(lines) && lines.length >= min && lines.length <= max, `${where}: ${min} to ${max} lines`);
+      for (const l of lines) {
+        assert.ok(speakers.has(l.who), `${where}: unknown speaker ${l.who}`);
+        assert.ok(typeof l.text === 'string' && l.text.trim().length > 0 && l.text.length <= 110, `${where}: 1 to 110 characters, got ${l.text?.length}`);
+      }
+    };
+    for (const day of level.days) for (const slot of day.slots) {
+      check(slot.scene, 2, 4, `${slot.id} scene`);
+      for (const c of slot.choices) check(c.reply, 1, 2, `${c.id} reply`);
+    }
+  });
+}

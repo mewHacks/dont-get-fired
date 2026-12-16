@@ -19,6 +19,7 @@
   color: #191919;
 }
 .dgf-tag {
+  bottom: var(--meter-height, 0px);
   max-width: 16ch;
   white-space: nowrap;
   overflow: hidden;
@@ -30,9 +31,37 @@
 }
 .dgf-boss .dgf-tag { background: #191919; color: white; }
 .dgf-player .dgf-tag { background: #f5b800; }
+.dgf-anchor:has(.dgf-trust) { --meter-height: 18px; }
+.dgf-trust {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 4px;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: white;
+  color: #191919;
+  font: 700 11px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 0 rgba(0,0,0,.25);
+}
+.dgf-trust[data-tone="good"] { --fill: #2FB36D; }
+.dgf-trust[data-tone="warn"] { --fill: #F5B800; }
+.dgf-trust[data-tone="bad"] { --fill: #E5484D; }
+.dgf-trust::before {
+  content: '';
+  width: 36px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--fill) var(--trust), #E5E5E5 var(--trust));
+}
 .dgf-anchor:has(.dgf-bubble) { z-index: 2; }
 .dgf-bubble {
-  bottom: 32px;
+  bottom: calc(32px + var(--meter-height, 0px));
   max-width: min(220px, 50vw);
   overflow-wrap: anywhere;
   border: 2px solid #E5E5E5;
@@ -64,7 +93,7 @@
 
 .dgf-float {
   position: absolute;
-  bottom: 56px;
+  bottom: calc(56px + var(--meter-height, 0px));
   transform: translateX(-50%);
   font: 700 18px/1 -apple-system, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   white-space: nowrap;

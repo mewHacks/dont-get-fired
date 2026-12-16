@@ -16,6 +16,12 @@ Per trial the state holds trust per person, remaining time and energy, work late
 - Trust changes are added, then an optional `rule` is applied using trust from *before* the choice, then trust is clipped to 0..100.
 - When the last slot of a day is committed the day is scored. Trust carries over; time, energy, lateness and work credit reset.
 
+## Hidden preferences
+
+`rollPrefs(level, rng)` gives each person one hidden **like** (prompt, upfront, solo or team) and one hidden **dislike** (late, skip, solo, upfront or team), never the same style. The random source is injected, so `js/sim.js` stays pure.
+
+A choice whose style matches a like adds `PREF_BONUS` (10) trust, one matching a dislike subtracts 10, on top of the normal trust changes. Only people the choice touches react: those named in its trust map, those listed in the slot's `with`, and for clock-in slots every boss.
+
 ## Scoring
 
 ```text

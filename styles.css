@@ -586,8 +586,8 @@ body[data-mode="menu"] .dock button:not([data-nav="sound"]):not([data-nav="help"
 .wrapped { display: block; max-width: 100%; max-height: 66dvh; margin: 0 auto; border-radius: 16px; }
 a.pill { text-decoration: none; display: inline-flex; align-items: center; }
 
-/* in play, only Menu and People; Help and Sound stay on the main menu */
-body[data-mode="play"] .dock button[data-nav="help"], body[data-mode="play"] .dock button[data-nav="sound"] { display: none; }
+/* in play: Menu, People and How to play; Sound stays on the main menu */
+body[data-mode="play"] .dock button[data-nav="sound"] { display: none; }
 
 /* the menu layer covers the dock, so let clicks through everywhere except the card itself */
 .menu { pointer-events: none; }
@@ -646,3 +646,237 @@ body[data-mode="menu"] .menu-card { pointer-events: auto; }
 .share-row .pill { gap: 8px; min-height: 44px; padding: 8px 16px; }
 .pill.share-ig { background: linear-gradient(45deg, #F58529, #DD2A7B 55%, #8134AF); border-color: transparent; color: #fff; }
 .pill.share-in { background: #0A66C2; color: #fff; }
+
+/* =====================================================================
+   Clarity pass: job security meter, what each option gives, plain outcome
+   list, compact people row. Overrides above.
+   ===================================================================== */
+.hud { flex-wrap: wrap; row-gap: 14px; }
+.res.work .res-ico { background: var(--ok); }
+.res.work .res-bar i { background: var(--ok); }
+.job { flex-basis: 100%; display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; margin-left: auto; padding: 8px 14px; background: #fff; border-radius: 999px; box-shadow: 0 4px 0 rgba(0, 0, 0, .18); pointer-events: auto; flex: 0 1 auto; }
+.job-label { font-size: 13px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.job-bar { position: relative; width: 170px; height: 12px; border-radius: 99px; background: #E8E6E1; flex: 1 1 auto; }
+.job-bar i { display: block; height: 100%; border-radius: 99px; background: #C37D16; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.job.good .job-bar i { background: var(--ok); } .job.bad .job-bar i { background: var(--err); }
+.job-bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--navy); }
+.job strong { font-size: 20px; font-weight: 800; color: var(--navy); min-width: 2ch; text-align: right; }
+.job-word { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: #FBF1DE; color: var(--amber); white-space: nowrap; }
+.job.good .job-word { background: #E7F4EC; color: var(--ok); } .job.bad .job-word { background: var(--red-bg); color: var(--err); }
+.hud > .job { margin-left: 0; }
+
+.menu-card.hero .tagline { max-width: 30ch; line-height: 1.35; }
+.link { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+
+.coach { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--tint); color: var(--li-blue-dark); font-weight: 600; font-size: 14px; }
+.coach .ico { flex: none; margin-top: 2px; }
+.ahead { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--text-2); }
+.ahead .ico { flex: none; margin-top: 1px; }
+
+.choices { gap: 10px; }
+.choice { grid-template-columns: 30px 1fr auto; padding: 10px 12px; }
+.cost { gap: 4px 10px; font-size: 13px; }
+.cost-i { font-weight: 700; }
+.cost-i.time { color: #0F6FA0; } .cost-i.energy { color: var(--amber); }
+.cost-i.energy svg { fill: currentColor; }
+.gains { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; }
+.gain { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; white-space: nowrap; }
+.gain.good { color: var(--ok); } .gain.bad { color: var(--err); }
+.choice:disabled .gain, .choice:disabled .cost-i { color: var(--text-2); }
+
+.crew { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.mate, .mate.good, .mate.bad { grid-template-columns: 36px 1fr; gap: 8px; padding: 6px 8px; align-items: center; border-radius: 12px; }
+.mate .portrait { min-height: 0; width: 36px; height: 42px; align-self: center; border-radius: 8px; }
+.mate-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.mate-trust { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; font-size: 13px; font-weight: 700; }
+.mate-trust .bar { height: 8px; }
+.mate .traits-row .chip { font-size: 12px; padding: 1px 8px; white-space: normal; }
+
+.outcome, .outcome.good, .outcome.bad { background: #fff; }
+.effects { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.effects li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; background: #F4F2EE; font-size: 15px; }
+.effects li.good { background: #E7F4EC; color: var(--ok); } .effects li.bad { background: var(--red-bg); color: var(--err); }
+.effects li span:not(.ico) { color: var(--text); }
+.leaves { font-size: 14px; color: var(--text-2); }
+.week { padding: 10px 12px; border-radius: 12px; background: #FBF1DE; color: var(--amber); font-size: 14px; }
+.week.good { background: #E7F4EC; color: var(--ok); } .week.bad { background: var(--red-bg); color: var(--err); }
+.ending .more { margin-top: 12px; }
+
+@media (max-width: 860px) {
+  .hud { row-gap: 12px; }
+  .hud .meters { gap: 14px; }
+  .job { width: 100%; padding: 6px 12px; }
+  .job-word { display: none; }
+  .card { padding: 14px; }
+  .card > * + * { margin-top: 10px; }
+  .card h2 { font-size: 18px; }
+  .card p.say { font-size: 15px; }
+  .mate .portrait { width: 30px; height: 34px; min-height: 0; }
+  .mate, .mate.good, .mate.bad { grid-template-columns: 30px 1fr; padding: 4px 6px; }
+  .choice { padding: 8px 10px; gap: 4px 8px; }
+  .choice-label { font-size: 15px; }
+  .style-tag { font-size: 11px; padding: 2px 8px; }
+}
+@media (max-width: 480px) {
+  .res { margin-left: 12px; padding: 0 8px 0 30px; height: 36px; }
+  .res strong { font-size: 17px; }
+  .res-ico { width: 40px; height: 40px; top: -2px; }
+  .hud .meters { gap: 10px; }
+}
+
+@media (max-width: 860px) and (max-height: 700px) { .menu-card.hero .fine { display: block; } }
+
+/* options: label on top, then one row with the style, the cost and what it gives */
+.choice { grid-template-columns: 30px 1fr; }
+.choice .cost { grid-column: 2; }
+.clue { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; font-weight: 600; color: var(--ok); }
+.clue .ico { flex: none; margin-top: 2px; }
+@media (max-width: 860px) {
+  :root { --sheet: 70dvh; }
+  .crew { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mate, .mate.good, .mate.bad { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border-radius: 999px; }
+  .mate .portrait { width: 24px; height: 26px; border-radius: 50%; }
+  .mate-body { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .mate-name .muted { display: inline; }
+  .mate-trust { display: inline-flex; }
+  .mate-trust .bar { display: none; }
+  .mate.good .mate-trust { color: var(--ok); } .mate.bad .mate-trust { color: var(--err); } .mate.warn .mate-trust { color: var(--amber); }
+  .ahead { font-size: 12px; }
+}
+@media (max-width: 860px) {
+  .card > * + * { margin-top: 8px; }
+  .choices { gap: 8px; }
+  .choice { padding: 6px 10px; }
+}
+
+/* =====================================================================
+   Dialogue: one line at a time in the decision card, then the choices.
+   ===================================================================== */
+.talk { display: grid; gap: 8px; padding: 12px 14px; border: 2px solid var(--edge); border-radius: 16px; background: #F8FAFD; cursor: pointer; min-height: 132px; align-content: start; }
+.talk:focus-visible { outline: 3px solid var(--li-blue); outline-offset: 2px; }
+.talk.over { cursor: default; min-height: 0; }
+.talk-head { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.talk-head .portrait { width: 40px; height: 44px; min-height: 0; border-radius: 10px; flex: none; }
+.talk-head .avatar { width: 40px; height: 40px; flex: none; }
+.talk-head strong { display: block; font-size: 15px; line-height: 1.2; color: var(--text); }
+.talk-head .muted { font-size: 12px; }
+.talk-text { font-size: 17px; line-height: 1.4; color: var(--text); min-height: 2.8em; }
+.talk.narrator .talk-head { display: none; }
+.talk.narrator .talk-text { font-style: italic; color: var(--text-2); }
+.talk-foot { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--li-blue); }
+.talk-skip { color: var(--text-2); padding: 6px 4px; }
+.talk-more { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.talk.over .talk-foot { display: none; }
+.talk.over .talk-text { min-height: 0; }
+.after-talk { display: grid; gap: 12px; animation: rise .3s cubic-bezier(.2, .8, .2, 1) both; }
+.after-talk .effects { margin-top: 0; }
+@media (max-width: 860px) {
+  .talk { padding: 8px 12px; gap: 6px; min-height: 118px; }
+  .talk.over .talk-head { min-height: 0; }
+  .talk.over .talk-head .portrait, .talk.over .talk-head .avatar { width: 26px; height: 28px; }
+  .talk.over .talk-head .muted { display: none; }
+  .talk-text { font-size: 15px; }
+  .after-talk { gap: 8px; }
+}
+
+/* =====================================================================
+   Dialogue-game layout on wide screens: the conversation and the options
+   sit in one box along the bottom, with the office above. Phones already
+   use a bottom sheet.
+   ===================================================================== */
+@media (min-width: 861px) {
+  .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: 1100px; max-height: 90dvh; margin: 0 auto; padding: 0 16px 16px; transform: translateY(110%); }
+  .panel .card { animation-name: rise; padding: 16px 20px; border-radius: 22px; background: #fff; }
+  body[data-mode="play"] .hud { right: 200px; }
+  body[data-mode="play"] .dock { left: auto; right: 12px; top: 12px; bottom: auto; }
+  .card > .eyebrow + h2 { margin-top: 2px; }
+  .talk { min-height: 150px; padding: 14px 18px; }
+  .talk.over { min-height: 0; }
+  .talk-text { font-size: 20px; }
+  .talk-head .portrait { width: 48px; height: 54px; }
+  .talk-head .avatar { width: 46px; height: 46px; }
+  .talk-head strong { font-size: 17px; }
+  .talk.over .talk-text { font-size: 17px; }
+  .talk.over .talk-head { min-height: 0; }
+  .talk.over .talk-head .portrait, .talk.over .talk-head .avatar { width: 30px; height: 34px; }
+  .talk.over .talk-head .muted { display: none; }
+  .talk.over { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .choices { grid-template-columns: repeat(3, 1fr); align-items: stretch; }
+  .choice { align-content: start; }
+  .crew { display: flex; flex-wrap: wrap; }
+  .mate, .mate.good, .mate.bad { flex: 0 1 230px; }
+  .effects { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+}
+
+/* Phones in play: the box is only as tall as what it shows (the card scrolls past --sheet), over the office.
+   The menu buttons sit on the Job security row (game.js places them), so nothing covers the office. */
+@media (max-width: 860px) {
+  :root { --sheet: 60dvh; }
+  .panel { height: auto; max-height: none; overflow: visible; background: transparent; border-top: 0; pointer-events: none; padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
+  .panel .card { max-height: var(--sheet); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  .panel > * { pointer-events: auto; }
+  .panel .card { box-shadow: 0 4px 0 rgba(0, 0, 0, .18), 0 12px 30px rgba(0, 0, 0, .25); border-radius: 18px; }
+  body[data-mode="play"] .dock { left: auto; right: 12px; bottom: auto; gap: 6px; }
+  body[data-mode="play"] .dock button { width: 40px; height: 40px; border-radius: 12px; }
+  body[data-mode="play"] .job { width: calc(100% - 146px); }
+  .job-label { font-size: 12px; }
+  .job-bar { width: auto; min-width: 40px; }
+  .coach { font-size: 13px; padding: 8px 10px; }
+}
+
+/* =====================================================================
+   The box holds only the conversation and the options (or the reply and
+   Next). Everything else is in the Notes card (game.js setNotes): on the
+   left under Job security on wide screens, a tap-to-open strip on phones.
+   ===================================================================== */
+.talk-card { display: flex; flex-direction: column; gap: 10px; }
+.talk-card .after-talk { display: flex; flex-direction: column; gap: 10px; }
+.talk-card .row.end { margin: 0; }
+.choice { gap: 4px 10px; }
+.choice .cost { gap: 3px 10px; }
+.style-tag { padding: 3px; width: 24px; height: 24px; justify-content: center; }
+
+.notes { position: absolute; z-index: 3; background: #fff; border-radius: 18px; box-shadow: 0 4px 0 rgba(0, 0, 0, .18), 0 12px 30px rgba(0, 0, 0, .2); overflow: hidden; display: flex; flex-direction: column; pointer-events: auto; }
+body:not([data-mode="play"]) .notes { display: none; }
+.notes-head { display: none; }
+.notes-body { overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.notes-body > * { margin: 0; }
+.notes-body h2 { font-size: 17px; line-height: 1.25; }
+.notes-body .eyebrow + h2 { margin-top: -6px; }
+.notes .crew { display: grid; gap: 6px; }
+.notes .mate, .notes .mate.good, .notes .mate.bad { flex: none; }
+.notes .effects { grid-template-columns: 1fr; margin: 0; }
+.notes .ahead, .notes .leaves { font-size: 13px; color: var(--text-2); }
+
+@media (min-width: 861px) {
+  .notes { left: 12px; width: 300px; }
+}
+
+@media (max-width: 860px) {
+  .notes { left: 8px; right: 8px; border-radius: 14px; }
+  .notes-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; background: #fff; font: inherit; font-size: 14px; text-align: left; color: var(--text); cursor: pointer; }
+  .notes-head:focus-visible { outline: 3px solid var(--li-blue); outline-offset: -3px; border-radius: 14px; }
+  .notes-sum { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .notes-sum > span { overflow: hidden; text-overflow: ellipsis; }
+  .notes-sum strong { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+  .notes-count { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--text-2); font-weight: 600; flex: none; }
+  .notes-head > .ico:last-child { flex: none; transition: transform .2s; }
+  .notes.open .notes-head > .ico:last-child { transform: rotate(180deg); }
+  .notes.good .notes-head { color: var(--ok); font-weight: 600; }
+  .notes.bad .notes-head { color: var(--err); font-weight: 600; }
+  .notes-body { display: none; max-height: 55dvh; padding: 4px 12px 12px; border-top: 1px solid var(--edge); }
+  .notes.open .notes-body { display: flex; padding-top: 10px; }
+  .notes-body > .eyebrow, .notes-body > h2 { display: none; } /* already in the strip */
+  .talk-card { padding: 12px; gap: 8px; }
+  .talk-card .after-talk { gap: 8px; }
+  .choices { gap: 8px; }
+  .choice { padding: 8px 10px; }
+  .choice-label { font-size: 15px; line-height: 1.25; }
+  .choice .key { width: 26px; height: 26px; font-size: 12px; }
+  .choice { grid-template-columns: 26px 1fr; }
+}
+
+/* Title screen: under Start, small buttons to pick the stage and office, or a name. */
+.menu-more { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.menu-card.hero .menu-more { justify-content: flex-start; }
+.menu-actions .menu-more .pill { width: auto; font-size: 14px; padding: 8px 14px; }

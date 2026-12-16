@@ -3,7 +3,7 @@
 // renderer API in docs/rendering.md and the game keeps working if that view cannot start.
 
 import { LEVELS } from './levels/index.js';
-import { DIFFICULTIES, TRIALS, DEFAULT_TRAITS, makeProfile, evaluate, trace, feasible, enumerate, rollPrefs, ending } from './sim.js';
+import { DIFFICULTIES, DEFAULT_TRAITS, RETAINED_AT, WARNING_AT, makeProfile, evaluate, trace, feasible, enumerate, rollPrefs, ending, components } from './sim.js';
 import { makeRng } from './rng.js';
 import { play, toggleMute, isMuted } from './sfx.js';
 import { startTour } from './tour.js';
@@ -24,6 +24,7 @@ const panel = document.getElementById('panel');
 const menu = document.getElementById('menu');
 const worldEl = document.getElementById('world');
 const hud = document.getElementById('hud');
+const notes = document.getElementById('notes');
 const worldStatus = document.getElementById('world-status');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -45,13 +46,25 @@ const isUnlocked = (i) => i === 0 || (DEBUG && progress.unlockAll) || !!progress
 
 // ---------- game state ----------
 
+// Until a player names themselves they get a random fictional name, kept for this browser. A static
+// page cannot know who the visitor is, and the name must never match a colleague in any office.
+const NAMES = ['Alex', 'Jordan', 'Riley', 'Casey', 'Taylor', 'Morgan', 'Avery', 'Reese', 'Robin', 'Drew',
+  'Jamie', 'Charlie', 'Emerson', 'Finley', 'Harper', 'Parker', 'Rory', 'Sasha', 'Skyler'];
+function defaultName() {
+  try { const kept = localStorage.getItem('dgf-default-name'); if (kept) return kept; } catch { /* blocked: pick one per visit */ }
+  const taken = new Set(LEVELS.flatMap((l) => l.cast.flatMap((p) => p.name.split(' '))));
+  const free = NAMES.filter((n) => !taken.has(n));
+  const name = free[Math.floor(Math.random() * free.length)] || 'Alex';
+  try { localStorage.setItem('dgf-default-name', name); } catch { /* fine for this visit */ }
+  return name;
+}
 // The player's name and age are asked once, then remembered in this browser.
 function savedPlayer() {
   try {
     const p = JSON.parse(localStorage.getItem('dgf-player'));
     if (p && typeof p.name === 'string') return { name: p.name, age: AGES.includes(p.age) ? p.age : AGES[0], named: true };
   } catch { /* corrupt or blocked storage: ask again */ }
-  return { name: 'Alex', age: AGES[0], named: false };
+  return { name: defaultName(), age: AGES[0], named: false };
 }
 const game = {
   screen: 'levels',
@@ -69,7 +82,8 @@ let searchToken = null;
 
 const noop = () => {};
 const stub = { loadLevel: noop, moveActor: async () => {}, gather: async () => {}, sendHome: async () => {},
-  setHighlight: noop, showBubble: noop, popText: noop, setInset: noop, onHover: noop, setIdle: noop, resize: noop, dispose: noop };
+  setHighlight: noop, showBubble: noop, popText: noop, setInset: noop, onHover: noop, onTap: noop, setIdle: noop,
+  setTrust: noop, react: noop, setBusy: noop, resize: noop, dispose: noop };
 let renderer = stub;
 
 async function initRenderer() {
@@ -81,6 +95,7 @@ async function initRenderer() {
       reducedMotion
     });
     renderer.onHover(showHoverCard);
+    renderer.onTap(showHoverCard); // touch screens have no hover
     // The world element slides and resizes between the menu and play layouts; keep the view fitted.
     new ResizeObserver(() => renderer.resize()).observe(worldEl);
     window.addEventListener('resize', () => renderer.resize());
@@ -91,8 +106,6 @@ async function initRenderer() {
     say('The 3D office view could not start on this device. The game still works from the panel.');
   }
 }
-// A walk must never block the game: give up waiting after a few seconds.
-const settle = (p) => Promise.race([Promise.resolve(p).catch(noop), new Promise((r) => setTimeout(r, 7000))]);
 function draw(fn) { try { return fn(); } catch (err) { console.warn(err); return undefined; } }
 function say(text) { worldStatus.textContent = text; }
 
@@ -111,15 +124,54 @@ function wipe() {
   document.body.append(sheet);
 }
 // The canvas is always full screen; the office is centred in the space the decision card leaves free.
+// Wide screens: tallest the bottom box has been in this run, so the office settles once and does not
+// jump every time the box swaps a line of dialogue for the options. Reset on a new run and on resize.
+// Phones follow the box height instead (too little room to plan for the tallest box).
+let boxHeight = 0;
 function fitWorld() {
   const narrow = window.matchMedia('(max-width: 860px)').matches;
   const play = document.body.dataset.mode === 'play';
-  const side = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--side'), 10) || 430;
-  // On a phone the office sits in the top part: above the decision sheet, or above the menu.
-  const below = play ? panel.offsetHeight : window.innerHeight * 0.45;
-  draw(() => renderer.setInset(play && !narrow ? side + 16 : 0, narrow ? Math.round(below) : 0));
+  const dock = document.getElementById('dock');
+  let below = 0, top = 0, left = 0;
+  dock.style.top = '';
+  if (!play) below = narrow ? window.innerHeight * 0.45 : 0;
+  else {
+    if (narrow) {
+      // Phone: the box is as tall as what it shows (the card scrolls past 60% of the screen), and the
+      // office sits in the middle of the blue space left above it: lower during the conversation,
+      // easing up when the taller options come in.
+      below = Math.min(Math.max(panel.offsetHeight, window.innerHeight * 0.15), window.innerHeight * 0.6);
+    } else {
+      // The box is shorter while lines play; plan for the options from the start.
+      boxHeight = Math.max(boxHeight, panel.offsetHeight, window.innerHeight * 0.2);
+      below = Math.min(boxHeight, window.innerHeight * 0.6);
+    }
+    const job = hud.querySelector('.job')?.getBoundingClientRect();
+    if (job && narrow) {
+      // Phone: the menu buttons sit beside Job security, the notes strip under it, and the office
+      // fits between them and the box. An opened strip drops over the office and does not move it.
+      dock.style.top = `${Math.round(job.top)}px`;
+      top = Math.round(job.bottom + 8);
+      if (!notes.hidden) {
+        notes.style.top = `${top - 2}px`;
+        notes.style.maxHeight = '';
+        top += notes.querySelector('.notes-head').offsetHeight + 8;
+      }
+    } else if (job) {
+      // Wide: the office centres in the blue space between the HUD and the box. The notes card sits
+      // on the left under Job security, above the box, and does not push the office aside.
+      top = Math.round(Math.max(hud.getBoundingClientRect().bottom, dock.getBoundingClientRect().bottom) + 12);
+      if (!notes.hidden) {
+        const at = Math.round(job.bottom + 10);
+        notes.style.top = `${at}px`;
+        notes.style.maxHeight = `${Math.max(120, window.innerHeight - at - below - 16)}px`;
+      }
+    }
+  }
+  document.documentElement.style.setProperty('--box', `${Math.round(below)}px`);
+  draw(() => renderer.setInset(0, Math.round(below), top, left));
 }
-window.addEventListener('resize', () => { if (document.body.dataset.mode === 'play') fitWorld(); });
+window.addEventListener('resize', () => { boxHeight = 0; if (document.body.dataset.mode === 'play') fitWorld(); });
 
 // Hover card over an office character: role, trust, and what you have learned about them.
 const hoverCard = h('div', { class: 'hover-card', hidden: true });
@@ -140,9 +192,24 @@ function showHoverCard(id, x, y) {
 }
 
 function setPanel(...nodes) {
+  notes.hidden = true; // only a decision or an outcome has notes; they set them after this
   panel.replaceChildren(...nodes.flat().filter(Boolean));
   panel.scrollTop = 0;
   if (!modalOpen()) panel.focus({ preventScroll: true });
+}
+// Everything about a decision that is not the conversation or the options: where you are, the tip,
+// who is here, what is coming up, and after a pick what it changed. A card on the left on wide
+// screens; on phones a one-line strip under the HUD (the summary) that opens on tap.
+function setNotes(summary, body, { tone = '', open = false } = {}) {
+  const sum = h('span', { class: 'notes-sum' }, summary);
+  const inner = h('div', { class: 'notes-body', id: 'notes-body' }, body.flat().filter(Boolean));
+  const head = h('button', { class: 'notes-head', type: 'button', 'aria-expanded': String(open), 'aria-controls': 'notes-body',
+    onclick: () => { const on = head.getAttribute('aria-expanded') !== 'true'; head.setAttribute('aria-expanded', String(on)); notes.classList.toggle('open', on); } },
+  sum, icon('chevron', 's16'));
+  notes.className = `notes ${tone} ${open ? 'open' : ''}`;
+  notes.replaceChildren(head, inner);
+  notes.hidden = false;
+  notes.scrollTop = 0;
 }
 const chip = (text, tone = '', ico) => h('span', { class: `chip ${tone}` }, ico && icon(ico, 's16'), text);
 const pill = (text, onclick, extra = {}) => h('button', { class: `pill ${extra.secondary ? 'secondary' : ''} ${extra.big ? 'big' : ''}`, type: 'button', onclick, disabled: extra.disabled, autofocus: extra.autofocus }, extra.icon && icon(extra.icon), text);
@@ -160,6 +227,15 @@ function levelMeta(level) {
   return `${count(bosses, 'boss', 'bosses')}, ${count(colleagues, 'colleague', 'colleagues')}, ${count(slots, 'decision', 'decisions')} a day, ${count(meetings, 'meeting', 'meetings')}`;
 }
 
+// Where the week stands if it ended now: finished days plus the day in progress.
+function standing() {
+  const s = game.live.state;
+  const scores = s.days.map((d) => d.score);
+  if (!game.holdDay && s.days.length < game.profile.dayCount) scores.push(components(game.profile, s).score);
+  return scores.reduce((a, b) => a + b, 0) / scores.length;
+}
+const zone = (score) => (score >= RETAINED_AT ? ['good', 'Safe'] : score >= WARNING_AT ? ['warn', 'On warning'] : ['bad', 'Getting fired']);
+
 function renderHud(cost = {}) {
   if (game.screen === 'levels' || !game.profile) { hud.hidden = true; return; }
   const s = game.live.state;
@@ -171,7 +247,11 @@ function renderHud(cost = {}) {
   const inDay = closed ? perDay : game.plan.length - s.days.length * perDay;
   const b = game.level.budgets;
   const today = game.live.steps.filter((st) => st.day === day - 1);
-  const left = (kind) => (closed ? b[kind] - today.reduce((sum, st) => sum + st[kind], 0) : s[kind]);
+  const used = (kind) => today.reduce((sum, st) => sum + st[kind], 0);
+  const left = (kind) => (closed ? b[kind] - used(kind) : s[kind]);
+  const work = closed ? used('work') : s.work;
+  const score = standing();
+  const [tone, word] = zone(score);
   hud.hidden = false;
   hud.replaceChildren(
     h('div', { class: 'plate who' },
@@ -181,7 +261,24 @@ function renderHud(cost = {}) {
       h('span', { class: 'res-ico' }, icon('calendar')),
       h('strong', {}, `${day}/${game.profile.dayCount}`),
       h('span', { class: 'pips slots', 'aria-hidden': 'true' }, Array.from({ length: perDay }, (_, i) => h('i', { class: i < inDay ? 'on' : i === inDay ? 'now' : '' })))),
-    h('div', { class: 'meters' }, resource('time', 'clock', 'Time', left('time'), b.time, cost.time), resource('energy', 'zap', 'Energy', left('energy'), b.energy, cost.energy))
+    h('div', { class: 'meters' },
+      resource('time', 'clock', 'Time', left('time'), b.time, cost.time),
+      resource('energy', 'zap', 'Energy', left('energy'), b.energy, cost.energy),
+      // Work past the target earns nothing, so the counter stops at the target and shows a tick.
+      h('div', { class: `res work ${work >= s.target ? 'met' : ''}`, role: 'img', title: 'Work done today',
+        'aria-label': `Work done today: ${Math.min(work, s.target)} of ${s.target}${work >= s.target ? ', target met' : ''}` },
+        h('span', { class: 'res-ico' }, icon(work >= s.target ? 'check' : 'briefcase')),
+        h('strong', {}, `${Math.min(work, s.target)}/${s.target}`),
+        h('span', { class: 'res-bar' }, h('i', { style: `width:${Math.min(100, (100 * work) / s.target)}%` })))),
+    // The one number that decides the ending, with the two lines that matter.
+    h('div', { class: `job ${tone}`, role: 'img', 'aria-label': `Job security ${fmt(score)} out of 100: ${word}. Below ${WARNING_AT} you are fired, ${RETAINED_AT} or more is safe.` },
+      h('span', { class: 'job-label' }, 'Job security'),
+      h('span', { class: 'job-bar' },
+        h('i', { style: `width:${Math.max(0, Math.min(100, score))}%` }),
+        h('b', { style: `left:${WARNING_AT}%`, title: `Fired below ${WARNING_AT}` }),
+        h('b', { style: `left:${RETAINED_AT}%`, title: `Safe from ${RETAINED_AT}` })),
+      h('strong', {}, String(Math.round(score))),
+      h('span', { class: 'job-word' }, word))
   );
 }
 
@@ -197,11 +294,6 @@ function resource(kind, ico, label, left, max, spend) {
 function updateNav() {
   const inRun = !!game.profile && game.screen !== 'levels';
   document.querySelector('[data-nav="people"]').disabled = !inRun;
-}
-
-function stepsBar(done, total) {
-  return h('div', { class: 'steps', role: 'img', 'aria-label': `Decision ${Math.min(done + 1, total)} of ${total} today` },
-    Array.from({ length: total }, (_, i) => h('span', { class: i < done ? 'done' : i === done ? 'now' : '' })));
 }
 
 // ---------- main menu: title, then career stage, then office ----------
@@ -225,13 +317,21 @@ function showMenu(step = 'title') {
 
   if (step === 'title') {
     preview(LEVELS.at(-1)); // the biggest office makes the best backdrop
+    const returning = game.named || Object.keys(progress.cleared).length > 0;
     card = h('div', { class: 'menu-card hero' },
       h('h1', { class: 'logo' }, 'Dont', h('br'), 'Get', h('br'), 'Fired'),
-      h('p', { class: 'tagline' }, 'A career survival simulation'),
+      h('p', { class: 'tagline' }, 'Survive three days at a new job. Spend your time and energy well, keep people on your side, and do not get fired. Then watch an ant colony search plan a better week.'),
       h('div', { class: 'menu-actions' },
-        pill('Start', () => toStep('stage'), { big: true, icon: 'arrow' }),
-        pill('SDG 8: decent work', openSdg, { secondary: true, icon: 'globe' })),
-      h('p', { class: 'fine' }, 'Everything here is fictional: the people, the review and the firing risk.'));
+        returning
+          ? pill('Play', () => toStep('levels'), { big: true, icon: 'arrow' })
+          // A new player goes straight into the first office as an Intern, in one click.
+          : pill('Start', () => { game.difficulty = 'intern'; startRun(LEVELS[0]); }, { big: true, icon: 'arrow' }),
+        // Anyone can still pick: the stage, then the office; or a name.
+        h('div', { class: 'menu-more' },
+          pill(returning ? 'Change career stage' : 'Choose office and stage', () => toStep('stage'), { secondary: true }),
+          pill(`Your name: ${game.name}`, () => askName(() => showMenu('title')), { secondary: true, icon: 'user' }))),
+      h('p', { class: 'fine' }, 'Supports UN SDG 8, decent work: practise punctuality, teamwork and workload planning. Everything here is fictional. ',
+        h('button', { class: 'link', type: 'button', onclick: openSdg }, 'About SDG 8')));
   } else if (step === 'stage') {
     preview(LEVELS.at(-1));
     card = h('div', { class: 'menu-card wide' },
@@ -242,7 +342,7 @@ function showMenu(step = 'title') {
       h('div', { class: 'menu-foot' }, pill('Back', () => toStep('title'), { secondary: true })));
   } else {
     const info = h('div', { class: 'level-info', 'aria-live': 'polite' });
-    const play = pill('Play', () => (game.named ? startRun(LEVELS[menuLevel]) : askName(LEVELS[menuLevel])), { big: true, icon: 'arrow' });
+    const play = pill('Play', () => startRun(LEVELS[menuLevel]), { big: true, icon: 'arrow' });
     const tiles = LEVELS.map((level, i) => {
       const open = isUnlocked(i);
       return h('button', { class: `tile ${progress.cleared[level.id] ? 'cleared' : ''}`, type: 'button', disabled: !open, 'aria-pressed': 'false',
@@ -264,7 +364,7 @@ function showMenu(step = 'title') {
       info,
       h('div', { class: 'menu-foot' },
         pill('Back', () => toStep('stage'), { secondary: true }),
-        game.named && pill(`Playing as ${game.name}: change`, () => askName(LEVELS[menuLevel]), { secondary: true }),
+        pill(`Playing as ${game.name}: change`, () => askName(() => showMenu('levels')), { secondary: true }),
         DEBUG && h('label', { class: 'check' },
           h('input', { type: 'checkbox', checked: progress.unlockAll, onchange: (e) => { progress.unlockAll = e.target.checked; saveProgress(); showMenu('levels'); } }),
           'Unlock all (demo)'),
@@ -281,79 +381,87 @@ function toStep(step) {
   setTimeout(() => showMenu(step), reducedMotion ? 0 : 220);
 }
 
-function askName(level) {
+function savePlayer(rawName, age) {
+  game.name = String(rawName).trim().slice(0, 32) || defaultName();
+  game.age = age || AGES[0];
+  game.named = true;
+  try { localStorage.setItem('dgf-player', JSON.stringify({ name: game.name, age: game.age })); } catch { /* storage blocked: still fine for this session */ }
+}
+
+// Optional: the game is playable under the random default name without ever opening this.
+function askName(done) {
   openModal({
     title: 'Name your character', narrow: true,
     build(body, modal) {
-      const input = h('input', { type: 'text', id: 'char-name', maxlength: '32', autocomplete: 'off', autofocus: true, placeholder: 'Alex', value: game.named ? game.name : '' });
+      const input = h('input', { type: 'text', id: 'char-name', maxlength: '32', autocomplete: 'off', autofocus: true, placeholder: defaultName(), value: game.named ? game.name : '' });
       const age = h('select', { id: 'char-age' }, AGES.map((a) => h('option', { value: a }, a)));
       age.value = game.age;
-      const go = (name) => { modal.close('start'); startRun(level, name, age.value); };
-      body.append(h('form', { onsubmit: (e) => { e.preventDefault(); go(input.value); } },
+      body.append(h('form', { onsubmit: (e) => { e.preventDefault(); savePlayer(input.value, age.value); modal.close('saved'); done(); } },
         h('div', { class: 'field' }, h('label', { for: 'char-name' }, 'Character name'), input),
         h('div', { class: 'field', style: 'margin-top:12px' }, h('label', { for: 'char-age' }, 'Fictional avatar age (optional)'), age),
         h('p', { class: 'muted', style: 'margin-top:12px' }, 'Name and age are only labels. They have 0% weight in the review.'),
-        h('div', { class: 'row end', style: 'margin-top:16px' },
-          h('button', { class: 'pill secondary', type: 'button', onclick: () => go('') }, 'Use default name'),
-          h('button', { class: 'pill', type: 'submit' }, 'Start Day 1'))));
+        h('div', { class: 'row end', style: 'margin-top:16px' }, h('button', { class: 'pill', type: 'submit' }, 'Save'))));
     }
   });
 }
 
 // ---------- a run ----------
 
-function startRun(level, rawName, age) {
+// keepPeople: a replay of the same office keeps everyone's hidden preferences and what you learned.
+function startRun(level, { keepPeople = false } = {}) {
   cancelSearch();
   game.runId++;
-  game.level = level;
-  if (rawName !== undefined) {
-    game.name = String(rawName).trim().slice(0, 32) || 'Alex';
-    game.age = age || AGES[0];
-    game.named = true;
-    try { localStorage.setItem('dgf-player', JSON.stringify({ name: game.name, age: game.age })); } catch { /* storage blocked: still fine for this session */ }
+  if (!(keepPeople && game.level === level && game.prefs)) {
+    game.prefs = rollPrefs(level, makeRng((Math.random() * 2 ** 32) >>> 0)); // new personalities
+    // First impression: one true thing about each boss is known from the start.
+    game.known = level.cast.map((p, i) => {
+      if (p.kind !== 'boss') return {};
+      const kind = Math.random() < 0.5 ? 'like' : 'dislike';
+      return { [kind]: game.prefs[i][kind] };
+    });
   }
-  game.prefs = rollPrefs(level, makeRng((Math.random() * 2 ** 32) >>> 0)); // new personalities every run
-  game.known = level.cast.map(() => ({}));
+  game.level = level;
   game.profile = makeProfile(level, game.difficulty, undefined, game.prefs); // live settings are frozen here
   game.plan = [];
   game.live = trace(game.profile, game.plan);
   game.seed = 1000 + level.number;
   game.screen = 'play';
+  game.coach = !localStorage.getItem('dgf-tour'); // first run ever: short hints on the first decisions
+  boxHeight = 0;
   setMode('play'); // the office slides aside and the decision box comes in
   draw(() => { renderer.loadLevel(level, { name: game.name }); renderer.setIdle(true); });
   renderHud(); updateNav();
   enterSlot(0);
 }
 
-async function enterSlot(i) {
-  const run = game.runId;
-  const entry = game.profile.slots[i];
-  const slot = entry.slot;
-  const room = ROOM_NAMES[slot.room] || slot.room;
+// The decision shows at once; the walk to the room plays behind it and never blocks the game.
+function enterSlot(i) {
+  const slot = game.profile.slots[i].slot;
+  const people = slot.with || [];
   game.screen = 'play';
   game.holdDay = false; // a new day refills only now
-  renderHud();
-  say(`${game.name} is walking to the ${room}.`);
-  setPanel(h('div', { class: 'card walking' },
-    h('p', { class: 'eyebrow' }, `Day ${entry.day + 1} / ${slot.title}`),
-    stepsBar(entry.indexInDay, game.level.days[entry.day].slots.length),
-    h('h2', {}, `To the ${room}`, h('span', { class: 'dots', 'aria-hidden': 'true' }, '...')),
-    h('div', { class: 'row end' }, pill('Skip', () => { if (run === game.runId && game.plan.length === i) showDecision(i); }, { secondary: true, icon: 'arrow' }))));
   draw(() => renderer.setHighlight(slot.room));
-  const walkers = slot.type === 'meeting' ? ['player', ...(slot.with || [])] : ['player'];
-  await settle(draw(() => (walkers.length > 1 ? renderer.gather(walkers, slot.room) : renderer.moveActor('player', slot.room))));
-  if (run !== game.runId || game.plan.length !== i || game.screen !== 'play') return;
-  if (panel.querySelector('.choices')) return; // the walk was skipped
+  draw(() => renderer.setBusy(people));
+  draw(() => {
+    const walk = slot.type === 'meeting' ? renderer.gather(['player', ...people], slot.room) : renderer.moveActor('player', slot.room);
+    Promise.resolve(walk).catch(noop);
+  });
   showDecision(i);
 }
 
+// Trust tags over the people in the current decision (none between decisions).
+function tagTrust(ids) {
+  const trust = game.live.state.trust;
+  draw(() => game.level.cast.forEach((p, i) => renderer.setTrust(p.id, ids.includes(p.id) ? trust[i] : null)));
+}
+
 const STYLE_UI = {
-  prompt: ['clock', 'On time'], upfront: ['bell', 'Heads-up'], late: ['alert', 'Late'],
+  prompt: ['check', 'On time'], upfront: ['bell', 'Heads-up'], late: ['alert', 'Late'],
   solo: ['user', 'Solo'], team: ['users', 'Team up'], skip: ['x', 'Skip']
 };
 const mood = (t) => (t >= 65 ? 'good' : t < 40 ? 'bad' : 'warn');
 
-// Who is in the room: avatar, live trust bar, and what you have learned about them (or a "?").
+// Who is in the room: face, live trust, and anything you have learned about them.
 function peopleStrip(ids) {
   const trust = game.live.state.trust;
   const cast = ids.map((id) => game.level.cast.findIndex((p) => p.id === id)).filter((i) => i >= 0);
@@ -363,13 +471,101 @@ function peopleStrip(ids) {
     return h('div', { class: `mate ${mood(trust[i])}` },
       portrait(game.level.cast, i),
       h('div', { class: 'mate-body' },
-        h('div', {}, h('strong', {}, p.name), h('span', { class: 'muted' }, ` ${p.title}`)),
-        bar(trust[i], mood(trust[i])),
-        h('div', { class: 'traits-row' },
-          chip(kn.like ? PHRASE.like[kn.like] : 'Likes ?', 'good', 'heart'),
-          chip(kn.dislike ? PHRASE.dislike[kn.dislike] : 'Dislikes ?', 'bad', 'alert'))));
+        h('div', { class: 'mate-name' }, h('strong', {}, p.name), p.kind === 'boss' && h('span', { class: 'muted' }, ' boss')),
+        h('div', { class: 'mate-trust', role: 'img', 'aria-label': `Trust ${trust[i]} out of 100` }, bar(trust[i], mood(trust[i])), h('span', {}, String(trust[i]))),
+        (kn.like || kn.dislike) && h('div', { class: 'traits-row' },
+          kn.like && chip(PHRASE.like[kn.like], 'good', 'heart'),
+          kn.dislike && chip(PHRASE.dislike[kn.dislike], 'bad', 'alert'))));
   }));
 }
+
+// What the rest of today will ask for, so this choice can be weighed against it.
+function comingUp(i) {
+  const entry = game.profile.slots[i];
+  const rest = game.profile.slots.slice(i + 1).filter((e) => e.day === entry.day);
+  if (!rest.length) return 'Last decision today. Time and energy left over are not saved for tomorrow.';
+  return 'Later today: ' + rest.map((e) => {
+    const t = Math.max(...e.choices.map((c) => c.time)), en = Math.max(...e.choices.map((c) => c.energy));
+    return `${e.slot.title} (up to ${t} time, ${en} energy)`;
+  }).join('; ') + '.';
+}
+
+// ---------- dialogue ----------
+
+// One conversation at a time: the lines before a choice, or the reply after it.
+let talk = null;
+const heard = new Set(); // scenes already played this visit: a replay shows them finished
+const clip = (text) => {
+  let out = '';
+  for (const w of text.split(' ')) { if ((out + ' ' + w).length > 36) return `${out}...`; out = out ? `${out} ${w}` : w; }
+  return out;
+};
+
+function speakerOf(who) {
+  if (who === 'narrator') return { narrator: true };
+  if (who === 'you') return { id: 'player', name: game.name, role: 'You', face: h('span', { class: 'avatar', 'aria-hidden': 'true' }, game.name.charAt(0).toUpperCase()) };
+  const i = game.level.cast.findIndex((p) => p.id === who);
+  if (i < 0) return { narrator: true };
+  const p = game.level.cast[i];
+  return { id: p.id, name: p.name, role: p.title, face: portrait(game.level.cast, i) };
+}
+
+// Plays lines one at a time in a dialogue box: tap, Space or Enter for the next line, Skip for the end.
+// `done` runs once, when the last line has finished. Returns the box to put in the card.
+function playLines(lines, done, { instant = false } = {}) {
+  const run = game.runId;
+  const head = h('div', { class: 'talk-head' });
+  const text = h('p', { class: 'talk-text' });
+  const more = h('span', { class: 'talk-more', 'aria-hidden': 'true' }, 'Tap to continue', icon('arrow', 's16'));
+  const skip = h('button', { class: 'link talk-skip', type: 'button', onclick: (e) => { e.stopPropagation(); finish(); } }, 'Skip');
+  const box = h('div', { class: 'talk', tabindex: '0', role: 'group', 'aria-label': 'Conversation', onclick: () => advance() },
+    head, text, h('div', { class: 'talk-foot' }, skip, more));
+  let n = -1, timer = null, full = '', over = false;
+
+  function show(i, whole) {
+    n = i;
+    const l = lines[i], sp = speakerOf(l.who);
+    full = l.text;
+    box.classList.toggle('narrator', !!sp.narrator);
+    head.replaceChildren(...(sp.narrator ? [] : [sp.face, h('div', {}, h('strong', {}, sp.name), h('span', { class: 'muted' }, sp.role))]));
+    say(sp.narrator ? l.text : `${sp.name}: ${l.text}`);
+    if (sp.id) draw(() => renderer.showBubble(sp.id, clip(l.text), 2600));
+    clearInterval(timer); timer = null;
+    if (whole || reducedMotion) { text.textContent = full; settle(); return; }
+    let c = 0;
+    text.textContent = '';
+    timer = setInterval(() => {
+      if (run !== game.runId || !box.isConnected) { clearInterval(timer); return; }
+      c += 2;
+      text.textContent = full.slice(0, c);
+      if (c >= full.length) { clearInterval(timer); timer = null; settle(); }
+    }, 22);
+  }
+  // A line has finished typing: the last one ends the conversation.
+  function settle() { if (n === lines.length - 1) end(); }
+  function advance() {
+    if (over) return;
+    if (timer) { clearInterval(timer); timer = null; text.textContent = full; settle(); return; }
+    if (n < lines.length - 1) show(n + 1);
+  }
+  function finish() { if (!over) show(lines.length - 1, true); }
+  function end() {
+    if (over) return;
+    over = true;
+    if (talk && talk.box === box) talk = null;
+    box.classList.add('over');
+    more.hidden = true; skip.hidden = true;
+    done();
+  }
+  talk = { box, advance };
+  show(instant ? lines.length - 1 : 0, instant);
+  return box;
+}
+
+const COACH = [
+  `Pick one option. Each spends today's time and energy. Keep Job security above ${WARNING_AT} for three days and you keep the job.`,
+  'Trust carries over to tomorrow. Time and energy refill every morning, and work is counted per day.'
+];
 
 function showDecision(i) {
   const entry = game.profile.slots[i];
@@ -383,29 +579,64 @@ function showDecision(i) {
       : c.time > s.time ? 'Not enough time' : 'Not enough energy');
     const [ico, word] = STYLE_UI[entry.choices[k].style];
     const preview = (on) => () => renderHud(on ? { time: c.time, energy: c.energy } : {});
+    const free = c.time === 0 && c.energy === 0;
+    // What it gives: the authored effects only. Hidden likes and dislikes stay hidden.
+    const gains = [
+      c.work > 0 && h('span', { class: 'gain good' }, icon('briefcase', 's16'), `Work +${c.work}`),
+      ...Object.entries(c.trust || {}).map(([id, d]) => h('span', { class: `gain ${d > 0 ? 'good' : 'bad'}` },
+        icon(d > 0 ? 'up' : 'down', 's16'), `${game.level.cast.find((p) => p.id === id).name} ${signed(d)}`)),
+      slot.type !== 'task' && c.late > 0 && h('span', { class: 'gain bad' }, icon('alert', 's16'), `${c.late} min late`)
+    ];
     return h('button', { class: `choice style-${entry.choices[k].style}`, type: 'button', disabled: !ok[k],
       onclick: () => commit(i, k), onmouseenter: preview(true), onfocus: (e) => { if (e.target.matches(':focus-visible')) preview(true)(); }, onmouseleave: preview(false), onblur: preview(false) },
       h('span', { class: 'key px', 'aria-hidden': 'true' }, 'ABC'[k]),
       h('span', { class: 'choice-label' }, c.label),
-      h('span', { class: 'style-tag' }, icon(ico, 's16'), word),
       h('span', { class: 'cost' },
-        h('span', { class: 'cost-i', title: 'Time' }, icon('clock', 's16'), pips(c.time, Math.max(c.time, 1), 'time', `${c.time} time`)),
-        h('span', { class: 'cost-i', title: 'Energy' }, icon('zap', 's16'), pips(c.energy, Math.max(c.energy, 1), 'energy', `${c.energy} energy`)),
-        slot.type !== 'task' && c.late > 0 && h('span', { class: 'late' }, icon('alert', 's16'), `${c.late}m late`),
+        h('span', { class: 'style-tag', role: 'img', title: word, 'aria-label': word }, icon(ico, 's16')),
+        free ? h('span', { class: 'cost-i' }, 'Free')
+          : [c.time > 0 && h('span', { class: 'cost-i time', role: 'img', 'aria-label': `Costs ${c.time} time` }, icon('clock', 's16'), `-${c.time}`),
+            c.energy > 0 && h('span', { class: 'cost-i energy', role: 'img', 'aria-label': `Costs ${c.energy} energy` }, icon('zap', 's16'), `-${c.energy}`)],
+        h('span', { class: 'gains' }, gains),
         why && h('span', { class: 'late' }, icon('lock', 's16'), why)));
   });
 
-  setPanel(h('div', { class: 'card' },
-    h('p', { class: 'eyebrow' }, `Day ${entry.day + 1} / ${ROOM_NAMES[slot.room] || slot.room}`),
-    stepsBar(entry.indexInDay, game.level.days[entry.day].slots.length),
+  // The run opens with what you already know about the bosses, even if none of them is in the room.
+  const clues = i === 0 && game.level.cast.map((p, n) => {
+    const kn = game.known[n];
+    return kn.like ? `${p.name} likes ${PHRASE.like[kn.like]}` : kn.dislike ? `${p.name} dislikes ${PHRASE.dislike[kn.dislike]}` : null;
+  }).filter(Boolean);
+  const hint = game.coach && COACH[i];
+  if (game.coach && i >= COACH.length - 1) { game.coach = i === COACH.length - 1; try { localStorage.setItem('dgf-tour', '1'); } catch { /* hints repeat next visit */ } }
+  // The box holds the conversation, then the options. Everything else goes in the notes.
+  const rest = h('div', { class: 'after-talk', hidden: true },
+    h('div', { class: 'choices', role: 'group', 'aria-label': 'Your options' }, buttons));
+  const where = `Day ${entry.day + 1} / ${ROOM_NAMES[slot.room] || slot.room}`;
+  const present = (slot.with || []).length;
+  const key = `${game.level.id}/${slot.id}`;
+  const scene = slot.scene && slot.scene.length ? slot.scene : [{ who: 'narrator', text: slot.situation }];
+  let box = null;
+  const reveal = () => {
+    heard.add(key);
+    rest.hidden = false;
+    // Focus stays on the conversation: a player tapping Space through the lines must not pick option A by accident.
+    renderHud(); // that automatic focus must not show a cost before the player has pointed at anything
+    fitWorld();
+  };
+  box = playLines(scene, reveal, { instant: heard.has(key) });
+  setPanel(h('div', { class: 'card talk-card' }, box, rest));
+  // On a phone the strip opens by itself while the tips show, so a new player reads them.
+  setNotes([h('strong', {}, slot.title), h('span', { class: 'muted' }, ` · ${where}`), present > 0 && h('span', { class: 'notes-count' }, icon('users', 's16'), String(present))], [
+    h('p', { class: 'eyebrow' }, where),
     h('h2', {}, slot.title),
-    h('p', { class: 'say' }, slot.situation),
+    hint && h('p', { class: 'coach' }, icon('help', 's16'), hint),
+    clues && clues.length > 0 && h('p', { class: 'clue' }, icon('users', 's16'), `First impression: ${clues.join('. ')}.`),
     peopleStrip(slot.with || []),
-    h('div', { class: 'choices', role: 'group', 'aria-label': 'Your options' }, buttons)));
-  buttons.find((b) => !b.disabled)?.focus({ preventScroll: true });
-  renderHud(); // that automatic focus must not show a cost before the player has pointed at anything
-  // First time ever: offer the tour once the decision card has slid into place.
-  if (!localStorage.getItem('dgf-tour')) { localStorage.setItem('dgf-tour', '1'); setTimeout(startTour, 900); }
+    h('p', { class: 'ahead' }, icon('calendar', 's16'), comingUp(i))
+  ], { open: !!hint });
+  if (rest.hidden) box.focus({ preventScroll: true }); else buttons.find((b) => !b.disabled)?.focus({ preventScroll: true });
+  renderHud();
+  tagTrust(slot.with || []);
+  fitWorld();
 }
 
 function commit(i, k) {
@@ -413,75 +644,120 @@ function commit(i, k) {
   const run = game.runId;
   const slot = game.profile.slots[i].slot;
   const choice = slot.choices[k];
+  const before = game.live.state.trust.slice();
   game.plan.push(k);
   game.live = trace(game.profile, game.plan);
   const step = game.live.steps[i];
+  const after = game.live.state.trust;
   game.holdDay = step.dayClosed;
   renderHud({ time: step.time, energy: step.energy }); updateNav(); // show what that choice took
-
-  const speaker = (slot.with || [])[0];
-  draw(() => {
-    if (!speaker) return;
-    const words = choice.outcome.split(/[.,;]/)[0].split(' ');
-    let line = '';
-    for (const w of words) { if ((line + ' ' + w).length > 36) { line += '...'; break; } line = line ? `${line} ${w}` : w; }
-    renderer.showBubble(speaker, line);
-  });
   say(choice.outcome);
 
   const ch = entryChoice(i, k);
-  const effects = [];
   const reactions = [];
+  const afterTalk = []; // office reactions wait until the reply has been said
   for (const [idx, d] of ch.pref) {
     const kind = d > 0 ? 'like' : 'dislike';
     const first = !game.known[idx][kind];
     game.known[idx][kind] = ch.style;
     reactions.push(h('p', { class: `react ${d > 0 ? 'good' : 'bad'}` }, icon(d > 0 ? 'heart' : 'alert', 's16'),
-      `${castName(idx)} ${d > 0 ? 'liked' : 'disliked'} that.`, first ? ` Now you know: ${d > 0 ? 'likes' : 'dislikes'} ${PHRASE[kind][ch.style]}.` : ''));
-    draw(() => renderer.showBubble(game.level.cast[idx].id, d > 0 ? 'Nice!' : 'Hmm...', 2200));
-    setTimeout(() => play(d > 0 ? 'like' : 'dislike'), 350);
+      `${castName(idx)} ${d > 0 ? 'liked' : 'disliked'} that (${signed(d)} trust).`, first ? ` Now you know: ${d > 0 ? 'likes' : 'dislikes'} ${PHRASE[kind][ch.style]}.` : ''));
+    afterTalk.push(() => { draw(() => renderer.showBubble(game.level.cast[idx].id, d > 0 ? 'Nice!' : 'Hmm...', 2200)); play(d > 0 ? 'like' : 'dislike'); });
   }
+  // Exactly what changed, with before and after, instead of a grade.
+  const effects = [];
+  const brief = []; // the one-line version for the phone strip
   let net = 0;
   step.trustDelta.forEach((d, idx) => {
     if (d === 0) return;
     net += d;
-    effects.push(chip(`${castName(idx)} ${signed(d)}`, d > 0 ? 'good' : 'bad', d > 0 ? 'heart' : 'alert'));
-    draw(() => renderer.popText(game.level.cast[idx].id, signed(d), d > 0 ? 'good' : 'bad'));
+    effects.push(h('li', { class: d > 0 ? 'good' : 'bad' }, icon(d > 0 ? 'up' : 'down', 's16'),
+      h('span', {}, `${castName(idx)}'s trust`), h('strong', {}, `${before[idx]} to ${after[idx]}`)));
+    brief.push(`${castName(idx)} ${before[idx]}→${after[idx]}`);
+    const id = game.level.cast[idx].id;
+    draw(() => { renderer.popText(id, signed(d), d > 0 ? 'good' : 'bad'); renderer.react(id, d > 0 ? 'good' : 'bad'); });
   });
   if (ch.work > 0) {
-    effects.push(chip(`Work +${ch.work}`, 'good', 'briefcase'));
+    const target = game.live.state.target;
+    const today = game.live.steps.filter((st) => st.day === step.day).reduce((sum, st) => sum + st.work, 0);
+    const over = Math.min(ch.work, Math.max(0, today - target));
+    effects.push(h('li', { class: 'good' }, icon('briefcase', 's16'),
+      h('span', {}, today >= target ? "Work done: today's target met" : 'Work done'), h('strong', {}, `${Math.min(today, target)}/${target}`)));
+    brief.push(`Work ${Math.min(today, target)}/${target}`);
+    if (over > 0) effects.push(h('li', {}, icon('alert', 's16'), h('span', {}, `${over} more than the target needs: extra work does not raise your score`), h('strong', {}, '')));
     draw(() => renderer.popText('player', `WORK +${ch.work}`, 'good'));
   }
   if (step.late > 0) {
-    effects.push(chip(`${step.late}m late`, 'warn', 'clock'));
+    effects.push(h('li', { class: 'bad' }, icon('clock', 's16'), h('span', {}, 'Arrived'), h('strong', {}, `${step.late} min late`)));
+    brief.push(`${step.late} min late`);
     draw(() => renderer.popText('player', `${step.late}m LATE`, 'bad'));
+  } else if (slot.type !== 'task') effects.push(h('li', { class: 'good' }, icon('clock', 's16'), h('span', {}, 'Arrived'), h('strong', {}, 'on time')));
+  if (!effects.length) effects.push(h('li', {}, icon('x', 's16'), h('span', {}, 'Nothing changed'), h('strong', {}, '')));
+  tagTrust((slot.with || []).concat(game.level.cast.filter((_, idx) => step.trustDelta[idx] !== 0).map((p) => p.id)));
+
+  // What this leaves for the rest of today.
+  let leaves = null;
+  if (!step.dayClosed) {
+    const s = game.live.state;
+    const nextEntry = game.profile.slots[i + 1];
+    const okNext = feasible(game.profile, s, i + 1);
+    const locked = nextEntry.slot.choices.filter((_, n) => !okNext[n]).map((c) => c.label);
+    leaves = h('p', { class: 'leaves' }, `Left today: ${s.time} time, ${s.energy} energy.`,
+      locked.length ? ` Next up, ${nextEntry.slot.title}: you can no longer afford "${locked.join('" or "')}".` : '');
   }
-  else if (slot.type !== 'task') effects.push(chip('On time', 'good', 'clock'));
+
+  const upbeat = net >= 0 && step.late === 0;
   worldEl.classList.remove('fx-good', 'fx-bad');
   void worldEl.offsetWidth; // restart the animation
-  worldEl.classList.add(step.scoreDelta >= 0 && net >= 0 ? 'fx-good' : 'fx-bad');
-
-  const delta = Number(fmt(step.scoreDelta));
-  const next = () => { if (run !== game.runId) return; if (step.dayClosed) showRecap(step.day); else enterSlot(i + 1); };
-  const upbeat = step.scoreDelta >= 0 && net >= 0;
+  worldEl.classList.add(upbeat ? 'fx-good' : 'fx-bad');
   play(upbeat ? 'good' : 'bad');
-  setPanel(h('div', { class: `card outcome ${upbeat ? 'good' : 'bad'}` },
-    h('p', { class: 'banner' }, icon(upbeat ? 'check' : 'alert'), upbeat ? ['Nice call!', 'Well played!', 'Smooth!'][i % 3] : ['Ouch.', 'That stung.', 'Rough one.'][i % 3]),
+  const next = () => { if (run !== game.runId) return; if (step.dayClosed) showRecap(step.day); else enterSlot(i + 1); };
+  // The box: what is said back, then Next. What it changed goes in the notes.
+  const nextBtn = pill(step.dayClosed ? 'Day review' : 'Next', next, { icon: 'arrow' });
+  const rest = h('div', { class: 'after-talk', hidden: true }, h('div', { class: 'row end' }, nextBtn));
+  // The written reply assumes the usual reaction. Someone whose hidden dislike was just hit
+  // answers coldly instead, so the words never contradict the trust they took away.
+  const cold = new Set(ch.pref.filter(([, d]) => d < 0).map(([idx]) => game.level.cast[idx].id));
+  const said = new Set();
+  const written = choice.reply && choice.reply.length ? choice.reply : [{ who: 'narrator', text: choice.outcome }];
+  const reply = written.flatMap((l) => {
+    if (!cold.has(l.who)) return [l];
+    if (said.has(l.who)) return [];
+    said.add(l.who);
+    return [{ who: l.who, text: COLD[ch.style] }];
+  });
+  const box = playLines(reply, () => {
+    rest.hidden = false;
+    afterTalk.forEach((fn) => fn());
+    nextBtn.focus({ preventScroll: true });
+    fitWorld();
+  });
+  setPanel(h('div', { class: 'card talk-card outcome' }, box, rest));
+  const liked = ch.pref.some(([, d]) => d > 0), disliked = ch.pref.some(([, d]) => d < 0);
+  setNotes([(disliked || liked) && icon(disliked ? 'alert' : 'heart', 's16'), h('span', {}, brief.length ? brief.join(' · ') : 'Nothing changed')], [
     h('p', { class: 'eyebrow' }, `Day ${step.day + 1} / ${slot.title}`),
-    h('h2', {}, ch.label),
-    h('p', { class: 'say' }, ch.outcome),
-    h('div', { class: `score-pop ${delta >= 0 ? 'good' : 'bad'}`, role: 'status' }, h('span', { class: 'px' }, 'SCORE'), h('strong', {}, signed(delta))),
-    step.ruleFired && h('p', {}, chip('Trust rule', 'warn', 'alert'), ' ', ch.rule.note),
+    h('h2', {}, choice.label),
+    h('ul', { class: 'effects' }, effects),
+    step.ruleFired && h('p', {}, chip('Trust rule', 'warn', 'alert'), ' ', choice.rule.note),
     reactions,
-    h('div', { class: 'row' }, effects),
-    h('div', { class: 'row end' }, pill(step.dayClosed ? 'Day review' : 'Next', next, { icon: 'arrow', autofocus: true }))));
-  panel.querySelector('.pill')?.focus({ preventScroll: true });
+    leaves
+  ], { tone: upbeat && !disliked ? 'good' : 'bad' });
+  if (rest.hidden) box.focus({ preventScroll: true }); else nextBtn.focus({ preventScroll: true });
+  fitWorld();
 }
 
+const COLD = {
+  upfront: 'Noted. I would rather you had simply been here on time.',
+  team: 'Fine. I had hoped you could manage that one on your own.',
+  solo: 'It is done, then. You could have asked the rest of us.',
+  late: 'You are late. I do not take that lightly.',
+  skip: 'So it is not done. I expected better than that.',
+  prompt: 'Noted.'
+};
 const entryChoice = (i, k) => game.profile.slots[i].choices[k];
 const PHRASE = {
   like: { prompt: 'punctual, prepared people', upfront: 'early heads-ups', solo: 'self-reliant work', team: 'working together' },
-  dislike: { late: 'lateness', skip: 'skipped work', solo: 'people going it alone' }
+  dislike: { late: 'lateness', skip: 'skipped work', solo: 'people going it alone', upfront: 'excuses sent ahead', team: 'being pulled into your work' }
 };
 const BLURB = {
   'Lone Wolf': 'You did it yourself, every time.',
@@ -560,13 +836,13 @@ function endingCard(result) {
         onclick: () => openShare(result.trials[0].score, v, e) },
         icon('share'), h('span', { class: 'sr' }, 'Share your result'))),
     h('div', { class: 'e-stats' }, stat('heart', e.liked, 'likes matched', 'good'), stat('alert', e.disliked, 'dislikes tripped', 'bad')),
-    h('p', { class: 'e-sub' }, 'What they were really like'),
+    h('details', { class: 'more' }, h('summary', {}, 'What they were really like'),
     h('div', { class: 'e-people' }, game.level.cast.map((p, i) => h('div', { class: 'e-person' },
       portrait(game.level.cast, i),
       h('div', { class: 'e-person-body' },
         h('strong', {}, p.name), h('span', { class: 'muted' }, ` ${p.title}`),
         h('div', { class: 'e-row' }, chip(`Likes ${PHRASE.like[game.prefs[i].like]}`, 'good', 'heart'), hits[i].like > 0 && h('span', { class: 'e-hit good' }, `you hit it ${hits[i].like}x`)),
-        h('div', { class: 'e-row' }, chip(`Dislikes ${PHRASE.dislike[game.prefs[i].dislike]}`, 'bad', 'alert'), hits[i].dislike > 0 && h('span', { class: 'e-hit bad' }, `you hit it ${hits[i].dislike}x`)))))));
+        h('div', { class: 'e-row' }, chip(`Dislikes ${PHRASE.dislike[game.prefs[i].dislike]}`, 'bad', 'alert'), hits[i].dislike > 0 && h('span', { class: 'e-hit bad' }, `you hit it ${hits[i].dislike}x`))))))));
 }
 
 function showRecap(dayIndex) {
@@ -575,8 +851,11 @@ function showRecap(dayIndex) {
   const run = game.runId;
   const day = game.live.state.days[dayIndex];
   const last = dayIndex === game.profile.dayCount - 1;
-  draw(() => { renderer.setHighlight(null); renderer.sendHome(); });
+  draw(() => { renderer.setHighlight(null); renderer.setBusy([]); renderer.sendHome(); });
+  tagTrust([]);
   say(`Day ${dayIndex + 1} is over.`);
+  const week = standing();
+  const [tone, word] = zone(week);
   renderHud(); updateNav();
   const tips = [];
   if (day.A < 70) tips.push('Lateness cost you: every minute late to work counts double.');
@@ -585,8 +864,10 @@ function showRecap(dayIndex) {
   if (!tips.length) tips.push('A balanced day. Trust carries over; time, energy and lateness reset tomorrow.');
   setPanel(h('div', { class: 'card' },
     h('p', { class: 'eyebrow' }, `Day ${dayIndex + 1} review`),
-    h('div', { class: 'row' }, h('span', { class: 'score-big' }, fmt(day.score)), h('span', { class: 'muted' }, 'out of 100')),
+    h('div', { class: 'row' }, h('span', { class: 'score-big' }, fmt(day.score)), h('span', { class: 'muted' }, 'today, out of 100')),
     componentRows(day, game.profile.difficulty),
+    h('p', { class: `week ${tone}` }, h('strong', {}, `Week so far: ${fmt(week)}. ${word}.`),
+      last ? '' : ` Finish the week at ${WARNING_AT} or more to keep the job, ${RETAINED_AT} or more to be safe.`),
     h('p', { class: 'muted' }, tips[0]),
     h('details', { class: 'more' },
       h('summary', {}, 'What you chose'),
@@ -609,19 +890,25 @@ function showResults() {
   play(routine.verdict === 'Fired' ? 'lose' : 'win');
   renderHud(); updateNav();
 
+  draw(() => renderer.setBusy([]));
+  tagTrust([]);
+  const canNext = nextLevel && isUnlocked(index + 1);
   setPanel(
     h('div', { class: 'card' },
       h('p', { class: 'eyebrow' }, `Final review / Level ${game.level.number} / ${game.profile.difficulty.label}`),
       h('h2', {}, `${game.name}: `, verdictTag(routine.verdict)),
-      h('p', {}, survived
-        ? (nextLevel ? `You kept your job. Level ${nextLevel.number} is open.` : 'You kept your job on the hardest floor.')
-        : 'In the Routine trial this week ends with a fictional dismissal. Replay it, or see a better week.'),
-      h('div', { class: 'row' }, h('span', { class: 'score-big' }, fmt(routine.score)), h('span', { class: 'muted' }, 'score out of 100')),
-      endingCard(result),
+      h('p', {}, routine.verdict === 'Retained' ? 'You kept your job.' : survived ? 'You kept your job, on a formal warning.' : 'You were let go.',
+        survived ? (nextLevel ? ` Level ${nextLevel.number} is open.` : ' That was the hardest floor.') : ' Replay with the same people and use what you learned about them.'),
+      h('div', { class: 'row' }, h('span', { class: 'score-big' }, fmt(routine.score)), h('span', { class: 'muted' }, `out of 100. Fired below ${WARNING_AT}, safe from ${RETAINED_AT}.`)),
       h('div', { class: 'row end' },
-        pill('See a better week', openCompare, { secondary: true, icon: 'chart' }),
-        pill('Replay', () => startRun(game.level), { secondary: !!(nextLevel && isUnlocked(index + 1)), icon: 'rotate' }),
-        nextLevel && isUnlocked(index + 1) && pill(`Level ${nextLevel.number}`, () => startRun(nextLevel), { icon: 'arrow' }))),
+        pill('Replay, same people', () => startRun(game.level, { keepPeople: true }), { secondary: !!canNext, icon: 'rotate' }),
+        canNext && pill(`Level ${nextLevel.number}`, () => startRun(nextLevel), { icon: 'arrow' })),
+      endingCard(result),
+      h('p', { class: 'muted' }, 'Could you have done better? An Ant Colony Optimization search replays your week 600 times, against random search, and shows what it would change.'),
+      h('div', { class: 'row' },
+        pill('See a better week', openCompare, { icon: 'chart' }),
+        !game.named && pill('Name your character', () => askName(showResults), { secondary: true, icon: 'user' }),
+        survived && game.difficulty !== 'experienced' && pill('Try a harder stage', () => showMenu('stage'), { secondary: true, icon: 'star' }))),
     h('details', { class: 'card more' },
       h('summary', {}, 'Score details'),
       h('div', { class: 'trials' }, result.trials.map((t) => h('div', { class: 'trial' },
@@ -629,6 +916,8 @@ function showResults() {
         h('span', { class: 'muted' }, `Risk index ${fmt(t.risk)}`)))),
       h('p', {}, h('strong', {}, `${fired} of 3 fictional trials`), ' end in Fired. Combined fitness (mean of the three): ', h('span', { class: 'px' }, fmt(result.fitness)), '.'),
       h('p', { class: 'muted' }, `Avatar age: ${game.age} (0% weight). Scores and the risk index follow this game's made-up rules, not any real workplace.`),
+      h('p', { class: 'muted' }, 'SDG 8, decent work: on time, working with others and a realistic workload are what this review rewards. ',
+        h('button', { class: 'link', type: 'button', onclick: openSdg }, 'About SDG 8')),
       h('h3', {}, 'Day by day (Routine trial)'),
       h('table', { class: 'plain' },
         h('thead', {}, h('tr', {}, ['Day', 'Collaboration', 'Attendance', 'Delivery', 'Score'].map((t) => h('th', { scope: 'col' }, t)))),
@@ -843,21 +1132,27 @@ function openCompare() {
         }
         out.replaceChildren(...parts);
 
+        // Plain summary on the same basis as the final review (a normal week), top changes only.
         const tips = steps.filter((st) => st.slotIndex >= prefix.length && (!complete || best.plan[st.slotIndex] !== plan[st.slotIndex]));
-        plain.replaceChildren(
+        const mineWeek = complete ? evaluate(profile, plan).trials[0].score : null;
+        const bestWeek = best.trials[0].score;
+        const better = !complete || bestWeek > mineWeek + 0.05;
+        plain.replaceChildren(...[
           complete
-            ? h('p', {}, 'Your week: ', h('strong', {}, fmt(mine)), ' / Best we found: ', h('strong', {}, fmt(best.fitness)), ' (out of 100, averaged over a normal week, commute trouble and a deadline rush).')
+            ? h('p', {}, 'Your week: ', h('strong', {}, fmt(mineWeek)), ' / A better week: ', h('strong', {}, fmt(Math.max(bestWeek, mineWeek))), ' (out of 100).')
             : h('p', {}, 'Here is one good way to finish the week.'),
-          tips.length && (!complete || best.fitness > mine)
-            ? h('ol', { class: 'history' }, tips.map((st) => h('li', {}, h('strong', {}, `Day ${st.day + 1}, ${st.title}: `), st.label)))
-            : h('p', {}, 'Nothing to change. Nice work.'));
+          tips.length && better
+            ? [h('ol', { class: 'history' }, tips.slice(0, 3).map((st) => h('li', {}, h('strong', {}, `Day ${st.day + 1}, ${st.title}: `), st.label))),
+              tips.length > 3 && h('p', { class: 'muted' }, `And ${tips.length - 3} more, listed in the search details below.`)]
+            : h('p', {}, 'Nothing to change. Nice work.')].flat().filter(Boolean));
       }
 
       plain.append(h('p', {}, 'Looking for a better week...'));
-      body.append(plain, h('details', { class: 'more', ontoggle: () => drawChart(chart, chartData) },
-        h('summary', {}, 'How this works: Ant Colony Optimization (technical)'),
+      // Open by default: the live search and chart are the point of this panel.
+      body.append(plain, h('details', { class: 'more', open: true, ontoggle: () => drawChart(chart, chartData) },
+        h('summary', {}, 'Watch the ants search: Ant Colony Optimization vs random search'),
         h('p', {}, complete
-          ? 'Your finished week, replayed under three trials. Then let two searches look for a better week from the same starting point.'
+          ? 'Your finished week, replayed under three trials: a normal week, commute trouble and a deadline rush. Two searches then look for the week with the best average over all three (the fitness), which is why these numbers can differ from your final review.'
           : 'Your week so far under three trials. A search can preview how the rest of the week could go, keeping the decisions you have already made.'),
         cards, cardsNote,
         h('h3', {}, 'What-if settings for the starting profile'),
@@ -887,9 +1182,14 @@ document.getElementById('dock').addEventListener('click', (e) => {
   if (!btn || btn.disabled) return;
   ({ levels: leaveToLevels, people: openPeople, sound: toggleSound, help: startTour })[btn.dataset.nav]();
 });
-// Keyboard shortcuts in a decision: A/B/C or 1/2/3 pick an option (Enter then confirms it).
+// Keyboard shortcuts in a decision: A/B/C or 1/2/3 pick an option at once.
 document.addEventListener('keydown', (e) => {
-  if (modalOpen() || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (modalOpen() || document.querySelector('.tour') || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  // While people are talking, Space and Enter move the conversation on and A/B/C wait.
+  if (talk && talk.box.isConnected) {
+    if ((e.key === ' ' || e.key === 'Enter') && e.target.tagName !== 'BUTTON') { e.preventDefault(); talk.advance(); }
+    return;
+  }
   const k = { a: 0, b: 1, c: 2, 1: 0, 2: 1, 3: 2 }[e.key.toLowerCase()];
   const options = panel.querySelectorAll('.choice');
   if (k === undefined || !options[k] || options[k].disabled) return;

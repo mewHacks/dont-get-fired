@@ -165,3 +165,30 @@ test('hidden preferences shift trust, and only when a preference is hit', async 
   assert.notEqual(evaluate(withPrefs, plan).fitness, base);
   assert.ok(ending(withPrefs, plan).liked > 0);
 });
+
+test('hidden preferences: every style but on-time can be disliked, never the liked one, worth PREF_BONUS', async () => {
+  const { rollPrefs, DISLIKES, LIKES, PREF_BONUS } = await import('../js/sim.js');
+  const { makeRng } = await import('../js/rng.js');
+  assert.ok(!DISLIKES.includes('prompt'));
+  for (const style of ['upfront', 'team', 'solo', 'late', 'skip']) assert.ok(DISLIKES.includes(style), style);
+  const rng = makeRng(11);
+  for (let n = 0; n < 200; n++) for (const p of rollPrefs(level05, rng)) {
+    assert.ok(LIKES.includes(p.like) && DISLIKES.includes(p.dislike));
+    assert.notEqual(p.like, p.dislike);
+  }
+  // Bo dislikes heads-ups: the 5-minute message (authored +3) now nets +3 - PREF_BONUS.
+  const prefs = [{ like: 'solo', dislike: 'upfront' }, { like: 'team', dislike: 'late' }];
+  const step = trace(makeProfile(tiny, 'intern', undefined, prefs), [B]).steps[0];
+  assert.deepEqual(step.trustDelta, [3 - PREF_BONUS, 0]);
+});
+
+test('replay with the same people: the same preferences give the same profile and scores', async () => {
+  const { rollPrefs } = await import('../js/sim.js');
+  const { makeRng } = await import('../js/rng.js');
+  const prefs = rollPrefs(level05, makeRng(3));
+  const first = makeProfile(level05, 'freshGraduate', undefined, prefs);
+  const again = makeProfile(level05, 'freshGraduate', undefined, prefs);
+  const plan = first.slots.map(() => C);
+  assert.deepEqual(again.slots.map((e) => e.choices.map((c) => c.trust)), first.slots.map((e) => e.choices.map((c) => c.trust)));
+  assert.equal(evaluate(again, plan).fitness, evaluate(first, plan).fitness);
+});
