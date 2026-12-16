@@ -21,7 +21,7 @@ There is no build step, no install, no login and no network request: only HTML, 
 
 ## What you do
 
-1. **Start**: pick a career stage (Intern, Fresh Graduate, Experienced), an office (ten levels, unlocked by beating the one before), and name your character once. Progress, name and age are saved in the browser.
+1. **Start**: pick a career stage (Intern, Fresh Graduate, Experienced), an office (ten levels, unlocked by beating the one before), and name your character once. Progress, name and age are saved in the browser. For demos, open the page with `?debug` (for example `index.html?debug`) to show an "Unlock all" toggle on the office screen; without `?debug` the toggle is hidden and has no effect.
 2. **Play a week**: three days of decisions. Click an option or press A, B or C. Hover an option to preview its cost. Characters react, and you get a verdict, an ending and a day-by-day log.
 3. **See a better week**: a plain list of what you could change. The technical section underneath compares ACO with random search under three trials (Routine, Commute disruption, Deadline pressure).
 4. **Share**: download your score and ending as an image from the final review.

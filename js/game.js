@@ -39,7 +39,9 @@ function saveProgress() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch { /* private mode: progress lasts for this visit only */ }
 }
 const progress = loadProgress();
-const isUnlocked = (i) => i === 0 || progress.unlockAll || !!progress.cleared[LEVELS[i - 1].id];
+// "Unlock all" is a demo aid: the toggle only shows, and only takes effect, with ?debug in the URL.
+const DEBUG = new URLSearchParams(location.search).has('debug');
+const isUnlocked = (i) => i === 0 || (DEBUG && progress.unlockAll) || !!progress.cleared[LEVELS[i - 1].id];
 
 // ---------- game state ----------
 
@@ -263,7 +265,7 @@ function showMenu(step = 'title') {
       h('div', { class: 'menu-foot' },
         pill('Back', () => toStep('stage'), { secondary: true }),
         game.named && pill(`Playing as ${game.name}: change`, () => askName(LEVELS[menuLevel]), { secondary: true }),
-        h('label', { class: 'check' },
+        DEBUG && h('label', { class: 'check' },
           h('input', { type: 'checkbox', checked: progress.unlockAll, onchange: (e) => { progress.unlockAll = e.target.checked; saveProgress(); showMenu('levels'); } }),
           'Unlock all (demo)'),
         play));
