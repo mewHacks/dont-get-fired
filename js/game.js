@@ -162,10 +162,14 @@ function renderHud(cost = {}) {
   if (game.screen === 'levels' || !game.profile) { hud.hidden = true; return; }
   const s = game.live.state;
   const perDay = game.level.days[0].slots.length;
-  const finished = s.days.length === game.profile.dayCount;
-  const day = Math.min(game.profile.dayCount, s.days.length + 1);
-  const inDay = finished ? perDay : game.plan.length - s.days.length * perDay;
+  // The rules refill time and energy the moment a day closes. The HUD keeps showing what was
+  // left until the next day is actually started.
+  const closed = game.holdDay || s.days.length === game.profile.dayCount;
+  const day = closed ? s.days.length : s.days.length + 1;
+  const inDay = closed ? perDay : game.plan.length - s.days.length * perDay;
   const b = game.level.budgets;
+  const today = game.live.steps.filter((st) => st.day === day - 1);
+  const left = (kind) => (closed ? b[kind] - today.reduce((sum, st) => sum + st[kind], 0) : s[kind]);
   hud.hidden = false;
   hud.replaceChildren(
     h('div', { class: 'plate who' },
@@ -175,7 +179,7 @@ function renderHud(cost = {}) {
       h('span', { class: 'res-ico' }, icon('calendar')),
       h('strong', {}, `${day}/${game.profile.dayCount}`),
       h('span', { class: 'pips slots', 'aria-hidden': 'true' }, Array.from({ length: perDay }, (_, i) => h('i', { class: i < inDay ? 'on' : i === inDay ? 'now' : '' })))),
-    h('div', { class: 'meters' }, resource('time', 'clock', 'Time', s.time, b.time, cost.time), resource('energy', 'zap', 'Energy', s.energy, b.energy, cost.energy))
+    h('div', { class: 'meters' }, resource('time', 'clock', 'Time', left('time'), b.time, cost.time), resource('energy', 'zap', 'Energy', left('energy'), b.energy, cost.energy))
   );
 }
 
@@ -325,6 +329,8 @@ async function enterSlot(i) {
   const slot = entry.slot;
   const room = ROOM_NAMES[slot.room] || slot.room;
   game.screen = 'play';
+  game.holdDay = false; // a new day refills only now
+  renderHud();
   say(`${game.name} is walking to the ${room}.`);
   setPanel(h('div', { class: 'card walking' },
     h('p', { class: 'eyebrow' }, `Day ${entry.day + 1} / ${slot.title}`),
@@ -376,7 +382,7 @@ function showDecision(i) {
     const [ico, word] = STYLE_UI[entry.choices[k].style];
     const preview = (on) => () => renderHud(on ? { time: c.time, energy: c.energy } : {});
     return h('button', { class: `choice style-${entry.choices[k].style}`, type: 'button', disabled: !ok[k],
-      onclick: () => commit(i, k), onmouseenter: preview(true), onfocus: preview(true), onmouseleave: preview(false), onblur: preview(false) },
+      onclick: () => commit(i, k), onmouseenter: preview(true), onfocus: (e) => { if (e.target.matches(':focus-visible')) preview(true)(); }, onmouseleave: preview(false), onblur: preview(false) },
       h('span', { class: 'key px', 'aria-hidden': 'true' }, 'ABC'[k]),
       h('span', { class: 'choice-label' }, c.label),
       h('span', { class: 'style-tag' }, icon(ico, 's16'), word),
@@ -395,6 +401,7 @@ function showDecision(i) {
     peopleStrip(slot.with || []),
     h('div', { class: 'choices', role: 'group', 'aria-label': 'Your options' }, buttons)));
   buttons.find((b) => !b.disabled)?.focus({ preventScroll: true });
+  renderHud(); // that automatic focus must not show a cost before the player has pointed at anything
   // First time ever: offer the tour once the decision card has slid into place.
   if (!localStorage.getItem('dgf-tour')) { localStorage.setItem('dgf-tour', '1'); setTimeout(startTour, 900); }
 }
@@ -407,7 +414,8 @@ function commit(i, k) {
   game.plan.push(k);
   game.live = trace(game.profile, game.plan);
   const step = game.live.steps[i];
-  renderHud(); updateNav();
+  game.holdDay = step.dayClosed;
+  renderHud({ time: step.time, energy: step.energy }); updateNav(); // show what that choice took
 
   const speaker = (slot.with || [])[0];
   draw(() => {
@@ -897,5 +905,9 @@ if (isMuted()) { const b = document.getElementById('sound-btn'); b.replaceChildr
 // Lets tests and the demo read the state without reaching into the module.
 window.dontGetFired = { game, levels: LEVELS };
 
-await initRenderer();
+// The menu appears at once; the office fills in behind it as soon as the 3D view is ready.
 showMenu('title');
+await initRenderer();
+const shown = game.screen === 'levels' ? LEVELS.at(-1) : game.level;
+draw(() => { renderer.loadLevel(shown, { name: game.screen === 'levels' ? 'You' : game.name }); renderer.setIdle(true); });
+fitWorld();
